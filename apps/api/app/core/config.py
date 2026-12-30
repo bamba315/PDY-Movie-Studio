@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -31,6 +32,12 @@ class Settings(BaseSettings):
     comfyui_base_url: str = "http://127.0.0.1:8188"
     comfyui_job_timeout_seconds: int = 3600
     comfyui_workflow_dir: Path = API_ROOT / "app" / "workflows"
+    # "z_image" (Z-Image Turbo, finer detail) or "sdxl".
+    image_engine: Literal["z_image", "sdxl"] = "z_image"
+    comfyui_image_model: str = "z_image_turbo_bf16.safetensors"
+    comfyui_image_text_encoder: str = "qwen_3_4b.safetensors"
+    comfyui_image_vae: str = "ae.safetensors"
+    image_detail_scale: float = 1.5
     comfyui_image_checkpoint: str = "sd_xl_base_1.0.safetensors"
     comfyui_video_model: str = "wan2.2_ti2v_5B_fp16.safetensors"
     comfyui_video_text_encoder: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors"

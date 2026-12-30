@@ -49,7 +49,7 @@ export type Progress = {
 };
 export type Studio = {
   project: Project; scenes: Scene[]; shots: Shot[]; characters: Character[];
-  assets: Asset[]; panels: Panel[]; cues: Cue[]; voices: string[]; media: Media[]; jobs: Job[]; progress: Progress;
+  assets: Asset[]; panels: Panel[]; cues: Cue[]; voices: string[]; voicesLoading: boolean; media: Media[]; jobs: Job[]; progress: Progress;
 };
 
 type ValidationIssue = { loc: (string | number)[]; msg: string };
@@ -95,9 +95,10 @@ export function mediaUrl(projectId: string, mediaId: string) {
   return `${API}${API_PREFIX}/projects/${projectId}/media/${mediaId}/file`;
 }
 
-export async function loadStudio(id: string): Promise<Studio> {
+/** Voices are loaded separately: the first call loads the speech model, which can be slow. */
+export async function loadStudio(id: string): Promise<Omit<Studio, "voices" | "voicesLoading">> {
   const base = `/projects/${id}`;
-  const [project, scenes, shots, characters, assets, panels, media, jobs, progress, cues, voices] =
+  const [project, scenes, shots, characters, assets, panels, media, jobs, progress, cues] =
     await Promise.all([
       request<Project>(base),
       request<Scene[]>(`${base}/scenes`),
@@ -109,7 +110,6 @@ export async function loadStudio(id: string): Promise<Studio> {
       request<Job[]>(`${base}/jobs`),
       request<Progress>(`${base}/progress`),
       request<Cue[]>(`${base}/cues`),
-      request<string[]>("/voices"),
     ]);
-  return { project, scenes, shots, characters, assets, panels, media, jobs, progress, cues, voices };
+  return { project, scenes, shots, characters, assets, panels, media, jobs, progress, cues };
 }

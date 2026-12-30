@@ -80,7 +80,7 @@ def test_storyboard_image_job_stores_output(engine):
 
     done = job_of(base, job)
     assert (done["status"], done["progress"]) == ("succeeded", 1)
-    assert done["params"]["seed"] == engine.prompts[0]["5"]["inputs"]["seed"]
+    assert done["params"]["seed"] == engine.prompts[0]["8"]["inputs"]["seed"]
     media = client.get(f"{base}/media").json()[0]
     assert client.get(f"{base}/media/{media['id']}/file").content == b"generated-bytes"
     assert panel_of(base)["status"] == "ready"
@@ -232,3 +232,22 @@ def test_film_assembly_with_audio(tmp_path, monkeypatch):
     assert abs(float(info["format"]["duration"]) - 4) < 0.15
     assert {stream["codec_type"] for stream in info["streams"]} == {"video", "audio"}
     assert info["streams"][0]["width"] == 1280
+
+
+def test_close_up_reference_asks_for_skin_detail(engine):
+    base, *_ = make_project()
+    who = post(f"{base}/characters", {"name": "Ama", "visual_prompt": "mole on left cheek"})
+    post(f"{base}/jobs", {"type": "character_reference", "target_id": who["id"],
+                          "params": {"framing": "close_up"}})
+    assert jobs.run_next_job() == "succeeded"
+    prompt = engine.prompts[0]["5"]["inputs"]["text"]
+    assert "close-up" in prompt and "mole on left cheek" in prompt
+    assert engine.prompts[0]["9"]["inputs"]["scale_by"] == 1.5
+
+
+def test_sdxl_can_still_be_selected(engine, monkeypatch):
+    monkeypatch.setattr(get_settings(), "image_engine", "sdxl")
+    base, _, _, panel = make_project()
+    post(f"{base}/jobs", {"type": "storyboard_image", "target_id": panel})
+    assert jobs.run_next_job() == "succeeded"
+    assert engine.prompts[0]["1"]["class_type"] == "CheckpointLoaderSimple"

@@ -38,10 +38,14 @@ server on a GPU machine. Do not install models on a PC without a suitable GPU.
 
 | Use | ComfyUI folder | Default file (set in `.env`) |
 |---|---|---|
-| Images | `models/checkpoints` | `sd_xl_base_1.0.safetensors` |
+| Images (model) | `models/diffusion_models` | `z_image_turbo_bf16.safetensors` |
+| Images (text encoder) | `models/text_encoders` | `qwen_3_4b.safetensors` |
+| Images (VAE) | `models/vae` | `ae.safetensors` |
 | Video | `models/diffusion_models` | `wan2.2_ti2v_5B_fp16.safetensors` |
 | Video text encoder | `models/text_encoders` | `umt5_xxl_fp8_e4m3fn_scaled.safetensors` |
 | Video VAE | `models/vae` | `wan2.2_vae.safetensors` |
+
+Images use Z-Image Turbo (Apache 2.0). Set `IMAGE_ENGINE=sdxl` to use `models/checkpoints/sd_xl_base_1.0.safetensors` instead.
 
 Check each model's licence before using or distributing its output. Workflows are
 ComfyUI API-format files in `apps/api/app/workflows`; edit them or set

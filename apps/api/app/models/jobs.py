@@ -22,6 +22,8 @@ class JobParams(BaseModel):
     steps: int | None = Field(default=None, ge=1, le=150)
     style: str | None = Field(default=None, max_length=1000)
     negative_prompt: str | None = Field(default=None, max_length=5000)
+    # Character references only.
+    framing: Literal["full_body", "close_up"] | None = None
     # Blender
     source_media_id: str | None = None
     frame_start: int | None = Field(default=None, ge=0, le=1_000_000)

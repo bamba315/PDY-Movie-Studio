@@ -1,83 +1,144 @@
 {
   "1": {
-    "class_type": "CheckpointLoaderSimple",
+    "class_type": "UNETLoader",
     "inputs": {
-      "ckpt_name": "{{checkpoint}}"
+      "unet_name": "{{image_model}}",
+      "weight_dtype": "default"
     }
   },
   "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "{{text_encoder}}",
+      "type": "lumina2"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "{{vae}}"
+    }
+  },
+  "4": {
+    "class_type": "ModelSamplingAuraFlow",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "shift": 3.0
+    }
+  },
+  "5": {
     "class_type": "CLIPTextEncode",
     "inputs": {
       "text": "{{prompt}}",
       "clip": [
-        "1",
-        1
+        "2",
+        0
       ]
     }
   },
-  "3": {
-    "class_type": "CLIPTextEncode",
+  "6": {
+    "class_type": "ConditioningZeroOut",
     "inputs": {
-      "text": "{{negative_prompt}}",
-      "clip": [
-        "1",
-        1
+      "conditioning": [
+        "5",
+        0
       ]
     }
   },
-  "4": {
-    "class_type": "EmptyLatentImage",
+  "7": {
+    "class_type": "EmptySD3LatentImage",
     "inputs": {
       "width": "{{width}}",
       "height": "{{height}}",
       "batch_size": 1
     }
   },
-  "5": {
+  "8": {
     "class_type": "KSampler",
     "inputs": {
       "model": [
-        "1",
+        "4",
         0
       ],
       "positive": [
-        "2",
+        "5",
         0
       ],
       "negative": [
-        "3",
+        "6",
         0
       ],
       "latent_image": [
-        "4",
+        "7",
         0
       ],
       "seed": "{{seed}}",
       "steps": "{{steps}}",
-      "cfg": 7.0,
-      "sampler_name": "dpmpp_2m",
-      "scheduler": "karras",
+      "cfg": 1.0,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
       "denoise": 1.0
     }
   },
-  "6": {
-    "class_type": "VAEDecode",
+  "9": {
+    "class_type": "LatentUpscaleBy",
     "inputs": {
       "samples": [
+        "8",
+        0
+      ],
+      "upscale_method": "bislerp",
+      "scale_by": "{{detail_scale}}"
+    }
+  },
+  "10": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "4",
+        0
+      ],
+      "positive": [
         "5",
         0
       ],
+      "negative": [
+        "6",
+        0
+      ],
+      "latent_image": [
+        "9",
+        0
+      ],
+      "seed": "{{seed}}",
+      "steps": "{{steps}}",
+      "cfg": 1.0,
+      "sampler_name": "res_multistep",
+      "scheduler": "simple",
+      "denoise": 0.45
+    }
+  },
+  "11": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "10",
+        0
+      ],
       "vae": [
-        "1",
-        2
+        "3",
+        0
       ]
     }
   },
-  "7": {
+  "12": {
     "class_type": "SaveImage",
     "inputs": {
       "images": [
-        "6",
+        "11",
         0
       ],
       "filename_prefix": "pdy/image"

@@ -72,7 +72,7 @@ export function Audio() {
 
   return (
     <>
-      {!data.voices.length && (
+      {!data.voicesLoading && !data.voices.length && (
         <p className="section-description">Speech is not set up on the backend, so dialogue cannot be generated yet. See the README.</p>
       )}
       <BatchButton type="cue_audio" label="Generate all missing or outdated audio" />

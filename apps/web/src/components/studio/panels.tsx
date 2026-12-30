@@ -199,7 +199,8 @@ export function Characters() {
       <div className="project-grid">
         {data.characters.map((c) => (
           <RecordCard key={c.id} title={c.name} badge={c.role} detail={c.description} fields={fields} record={c} path={`${base}/${c.id}`}>
-            <GenerateButton type="character_reference" targetId={c.id} label="Generate reference" />
+            <GenerateButton type="character_reference" targetId={c.id} label="Full body" />
+            <GenerateButton type="character_reference" targetId={c.id} label="Close-up detail" params={{ framing: "close_up" }} />
             <MediaList ownerType="character" ownerId={c.id} accept={IMAGES} />
           </RecordCard>
         ))}

@@ -32,7 +32,13 @@ def join_prompt(*parts) -> str:
     return ", ".join(part.strip() for part in parts if part and part.strip())
 
 
-def image_prompt(job_type: str, row, style: str | None) -> str:
+def image_prompt(job_type: str, row, style: str | None, framing: str = "full_body") -> str:
+    if job_type == "character_reference" and framing == "close_up":
+        return join_prompt(
+            "extreme close-up portrait, face filling the frame, sharp focus, "
+            "soft directional light, finely detailed skin texture with visible pores",
+            row["name"], row["visual_prompt"] or row["description"], style,
+        )
     if job_type == "character_reference":
         return join_prompt(
             "character reference sheet, full body, neutral background",
@@ -100,16 +106,24 @@ def generate_image(job: dict, context) -> None:
     params = job["params"]
     settings = get_settings()
     square = job["type"] != "storyboard_image"
+    fast = settings.image_engine == "z_image"
     values = {
         "checkpoint": settings.comfyui_image_checkpoint,
-        "prompt": image_prompt(job["type"], row, params.get("style")),
+        "image_model": settings.comfyui_image_model,
+        "text_encoder": settings.comfyui_image_text_encoder,
+        "vae": settings.comfyui_image_vae,
+        "detail_scale": settings.image_detail_scale,
+        "prompt": image_prompt(
+            job["type"], row, params.get("style"), params.get("framing") or "full_body"
+        ),
         "negative_prompt": params.get("negative_prompt") or NEGATIVE_PROMPT,
         "width": params.get("width") or (1024 if square else 1344),
         "height": params.get("height") or (1024 if square else 768),
-        "steps": params.get("steps") or 30,
+        "steps": params.get("steps") or (8 if fast else 30),
         "seed": settle_seed(job),
     }
-    record = run_comfy(job, "image", values, None, "image", owner_type, context)
+    workflow = "image" if fast else "image_sdxl"
+    record = run_comfy(job, workflow, values, None, "image", owner_type, context)
 
     if job["type"] == "storyboard_image":
         with get_connection() as connection:
