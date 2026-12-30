@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { loadStudio, request, type Studio } from "@/lib/api";
+import { Audio } from "./audio";
 import { Assets, Characters, Jobs, Overview, Scenes, Screenplay, Storyboard } from "./panels";
 import { StudioContext } from "./shared";
 
-const TABS = ["Overview", "Screenplay", "Scenes and shots", "Characters", "Assets", "Storyboard", "Jobs"] as const;
+const TABS = ["Overview", "Screenplay", "Scenes and shots", "Characters", "Assets", "Storyboard", "Audio", "Jobs"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function Workspace({ projectId }: { projectId: string }) {
@@ -81,6 +82,7 @@ export default function Workspace({ projectId }: { projectId: string }) {
           {tab === "Characters" && <Characters />}
           {tab === "Assets" && <Assets />}
           {tab === "Storyboard" && <Storyboard />}
+          {tab === "Audio" && <Audio />}
           {tab === "Jobs" && <Jobs />}
         </StudioContext>
       ) : (

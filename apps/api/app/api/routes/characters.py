@@ -48,13 +48,13 @@ def create_character(project_id: str, payload: CharacterCreate):
                 """
                 INSERT INTO characters (
                     id, project_id, name, role, description,
-                    visual_prompt, voice_description, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    visual_prompt, voice_description, voice, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     character_id, project_id, payload.name, payload.role,
                     payload.description, payload.visual_prompt,
-                    payload.voice_description, now, now,
+                    payload.voice_description, payload.voice, now, now,
                 ),
             )
         except Exception as exc:
@@ -75,7 +75,7 @@ def create_character(project_id: str, payload: CharacterCreate):
 def update_character(project_id: str, character_id: str, payload: CharacterUpdate):
     changes = update_fields(payload)
 
-    allowed = {"name", "role", "description", "visual_prompt", "voice_description"}
+    allowed = {"name", "role", "description", "visual_prompt", "voice_description", "voice"}
     if not set(changes).issubset(allowed):
         raise HTTPException(status_code=400, detail="Invalid update fields")
 

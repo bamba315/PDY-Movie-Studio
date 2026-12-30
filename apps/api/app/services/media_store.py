@@ -24,6 +24,7 @@ OWNER_TABLES = {
     "asset": "assets",
     "panel": "storyboard_panels",
     "shot": "shots",
+    "cue": "audio_cues",
 }
 
 
@@ -48,6 +49,7 @@ def owner_belongs_to_project(connection, project_id, owner_type, owner_id) -> bo
         "character": "SELECT 1 FROM characters WHERE id = ? AND project_id = ?",
         "asset": "SELECT 1 FROM assets WHERE id = ? AND project_id = ?",
         "panel": "SELECT 1 FROM storyboard_panels WHERE id = ? AND project_id = ?",
+        "cue": "SELECT 1 FROM audio_cues WHERE id = ? AND project_id = ?",
         "shot": (
             "SELECT 1 FROM shots JOIN scenes ON scenes.id = shots.scene_id "
             "WHERE shots.id = ? AND scenes.project_id = ?"

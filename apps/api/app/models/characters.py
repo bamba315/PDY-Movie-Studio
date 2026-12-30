@@ -9,6 +9,7 @@ class CharacterCreate(BaseModel):
     description: str = Field(default="", max_length=5000)
     visual_prompt: str = Field(default="", max_length=10000)
     voice_description: str = Field(default="", max_length=2000)
+    voice: str = Field(default="", max_length=60)
 
 
 class CharacterUpdate(BaseModel):
@@ -17,3 +18,4 @@ class CharacterUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     visual_prompt: str | None = Field(default=None, max_length=10000)
     voice_description: str | None = Field(default=None, max_length=2000)
+    voice: str | None = Field(default=None, max_length=60)

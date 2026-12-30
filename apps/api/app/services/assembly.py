@@ -48,6 +48,25 @@ def collect_timeline(connection, project_id: str, allow_missing: bool):
     return timeline
 
 
+def generated_cues(project_id: str, starts: dict):
+    """Audio cues placed on the timeline. Cues on skipped shots are left out."""
+    placed = []
+    with get_connection() as connection:
+        rows = connection.execute(
+            "SELECT * FROM audio_cues WHERE project_id = ? ORDER BY created_at", (project_id,)
+        ).fetchall()
+        for cue in rows:
+            if cue["shot_id"] and cue["shot_id"] not in starts:
+                continue
+            audio = media_store.latest(connection, "cue", cue["id"], "audio")
+            if audio:
+                start = starts.get(cue["shot_id"], 0.0) + cue["start_offset"]
+                placed.append(
+                    (media_store.absolute_path(audio["path"]), start, cue["volume"])
+                )
+    return placed
+
+
 def media_seconds(path: Path, ffmpeg: str, check_cancelled) -> float:
     """Length of a normalised clip, from its frame count."""
     ffprobe = str(Path(ffmpeg).with_name(Path(ffmpeg).name.replace("ffmpeg", "ffprobe")))
@@ -62,14 +81,14 @@ def media_seconds(path: Path, ffmpeg: str, check_cancelled) -> float:
 
 
 def mix(cues, seconds: float, target: Path, check_cancelled) -> None:
-    """Mix (path, start time) pairs into one lossless track."""
+    """Mix (path, start time, volume) entries into one lossless track."""
     command = [get_settings().ffmpeg_path, "-y"]
     chains = []
-    for index, (path, start) in enumerate(cues):
+    for index, (path, start, volume) in enumerate(cues):
         command += ["-i", str(path)]
         chains.append(
             f"[{index}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
-            f"adelay={round(start * 1000)}:all=1[a{index}]"
+            f"volume={volume},adelay={round(start * 1000)}:all=1[a{index}]"
         )
     labels = "".join(f"[a{index}]" for index in range(len(cues)))
     chains.append(f"{labels}amix=inputs={len(cues)}:duration=longest:normalize=0[mix]")
@@ -87,12 +106,12 @@ def add_soundtrack(video: Path, cues, seconds: float, work: Path, check_cancelle
         for index in range(0, len(cues), AUDIO_BATCH):
             target = work / f"mix_{level}_{index}.wv"
             mix(cues[index:index + AUDIO_BATCH], seconds, target, check_cancelled)
-            mixed.append((target, 0.0))
+            mixed.append((target, 0.0, 1.0))
         cues, level = mixed, level + 1
     if level == 0:
         target = work / "mix_single.wv"
         mix(cues, seconds, target, check_cancelled)
-        cues = [(target, 0.0)]
+        cues = [(target, 0.0, 1.0)]
 
     output = work / "film.mp4"
     run_tool(
@@ -121,7 +140,7 @@ def assemble_film(job: dict, context) -> None:
 
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        clips, cues, elapsed = [], [], 0.0
+        clips, cues, starts, elapsed = [], [], {}, 0.0
         for index, (shot, video, audio) in enumerate(timeline):
             clip = work / f"clip_{index:05d}.mp4"
             filters = (
@@ -139,7 +158,8 @@ def assemble_film(job: dict, context) -> None:
                  "-crf", "18", *limit, str(clip)],
                 context.check_cancelled,
             )
-            cues += [(media_store.absolute_path(path), elapsed) for path in audio]
+            starts[shot["id"]] = elapsed
+            cues += [(media_store.absolute_path(path), elapsed, 1.0) for path in audio]
             elapsed += media_seconds(clip, settings.ffmpeg_path, context.check_cancelled)
             clips.append(clip)
             context.progress(0.8 * (index + 1) / len(timeline))
@@ -154,7 +174,10 @@ def assemble_film(job: dict, context) -> None:
             cwd=work,
         )
 
-        cues += [(media_store.absolute_path(row["path"]), 0.0) for row in music]
+        cues += [(media_store.absolute_path(row["path"]), 0.0, 1.0) for row in music]
+        cues += generated_cues(job["project_id"], starts)
+        # A sound placed after the last frame would never be heard.
+        cues = [cue for cue in cues if cue[1] < elapsed]
         output = silent
         if cues:
             output = add_soundtrack(silent, cues, elapsed, work, context.check_cancelled)

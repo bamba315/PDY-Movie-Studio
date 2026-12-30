@@ -22,10 +22,17 @@ export type Field = {
   name: string;
   label: string;
   type?: "text" | "textarea" | "number" | "select";
-  options?: string[];
+  /** Plain values, or [value, label] pairs. */
+  options?: (string | [string, string])[];
   required?: boolean;
   max?: number;
+  min?: number;
+  step?: number;
+  /** Send null when left empty. */
+  nullable?: boolean;
 };
+const pair = (option: string | [string, string]): [string, string] =>
+  typeof option === "string" ? [option, option.replaceAll("_", " ")] : option;
 type Values = Record<string, string | number | null>;
 
 export function RecordForm({ fields, initial = {}, submitLabel, onSubmit, onCancel }: {
@@ -37,7 +44,10 @@ export function RecordForm({ fields, initial = {}, submitLabel, onSubmit, onCanc
 }) {
   const start = () =>
     Object.fromEntries(
-      fields.map((f) => [f.name, String((initial as Values)[f.name] ?? f.options?.[0] ?? "")]),
+      fields.map((f) => [
+        f.name,
+        String((initial as Values)[f.name] ?? (f.options ? pair(f.options[0])[0] : "")),
+      ]),
     );
   const [values, setValues] = useState<Record<string, string>>(start);
   const [saving, setSaving] = useState(false);
@@ -47,7 +57,9 @@ export function RecordForm({ fields, initial = {}, submitLabel, onSubmit, onCanc
     setSaving(true);
     const body: Values = {};
     for (const f of fields) {
-      body[f.name] = f.type === "number" ? (values[f.name] ? Number(values[f.name]) : null) : values[f.name];
+      const value = values[f.name];
+      if (f.type === "number") body[f.name] = value === "" ? null : Number(value);
+      else body[f.name] = f.nullable && value === "" ? null : value;
     }
     const saved = await onSubmit(body);
     setSaving(false);
@@ -73,10 +85,10 @@ export function RecordForm({ fields, initial = {}, submitLabel, onSubmit, onCanc
               <textarea {...common} rows={3} maxLength={f.max} />
             ) : f.type === "select" ? (
               <select {...common}>
-                {f.options?.map((o) => <option key={o} value={o}>{o.replace("_", " ")}</option>)}
+                {f.options?.map(pair).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             ) : (
-              <input {...common} type={f.type ?? "text"} min={f.type === "number" ? 1 : undefined} maxLength={f.max} />
+              <input {...common} type={f.type ?? "text"} min={f.type === "number" ? (f.min ?? 1) : undefined} step={f.step} maxLength={f.max} />
             )}
           </label>
         );

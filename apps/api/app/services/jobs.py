@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from app.core.config import get_settings
 from app.services.assembly import assemble_film
+from app.services.audio import generate_cue_audio
 from app.services.common import utc_now
 from app.services.generation import generate_image, generate_video, render_blender
 from app.services.job_errors import JobCancelled, JobError, RetryableJobError
@@ -21,6 +22,7 @@ HANDLERS = {
     "shot_video": generate_video,
     "blender_render": render_blender,
     "assemble_film": assemble_film,
+    "cue_audio": generate_cue_audio,
 }
 
 ACTIVE = ("queued", "running")
@@ -36,6 +38,10 @@ TARGET_STATUS = {
         "failed": "failed", "cancelled": "planned",
     }),
 }
+TARGET_STATUS["cue_audio"] = ("audio_cues", {
+    "queued": "queued", "running": "generating", "succeeded": "ready",
+    "failed": "failed", "cancelled": "planned",
+})
 TARGET_STATUS["blender_render"] = TARGET_STATUS["shot_video"]
 
 

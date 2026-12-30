@@ -37,6 +37,18 @@ class Settings(BaseSettings):
     video_max_seconds: int = 5
     video_fps: int = 24
 
+    comfyui_music_model: str = "acestep_v1.5_turbo.safetensors"
+    comfyui_music_text_encoder_1: str = "qwen_0.6b_ace15.safetensors"
+    comfyui_music_text_encoder_2: str = "qwen_4b_ace15.safetensors"
+    comfyui_music_vae: str = "ace_1.5_vae.safetensors"
+    comfyui_sfx_checkpoint: str = "stable_audio_3_medium.safetensors"
+    comfyui_sfx_text_encoder: str = "t5gemma_b_b_ul2.safetensors"
+
+    # Speech (Kokoro, runs on the CPU inside the API process)
+    kokoro_model_path: Path = API_ROOT / "data" / "models" / "kokoro-v1.0.onnx"
+    kokoro_voices_path: Path = API_ROOT / "data" / "models" / "voices-v1.0.bin"
+    default_voice: str = "af_heart"
+
     # Local tools
     ffmpeg_path: str = "ffmpeg"
     blender_path: str = "blender"

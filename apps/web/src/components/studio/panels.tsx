@@ -30,7 +30,7 @@ const CHARACTER: Field[] = [
   { name: "role", label: "Role", type: "select", options: ["supporting", "protagonist", "antagonist", "background"] },
   { name: "description", label: "Description", type: "textarea", max: 5000 },
   { name: "visual_prompt", label: "Visual prompt", type: "textarea", max: 10000 },
-  { name: "voice_description", label: "Voice", max: 2000 },
+  { name: "voice_description", label: "Voice notes", max: 2000 },
 ];
 const ASSET: Field[] = [
   { name: "kind", label: "Kind", type: "select", options: ["location", "prop", "vehicle", "other"] },
@@ -63,6 +63,7 @@ export function Overview() {
     ["Storyboard images", `${progress.panels.with_image} / ${progress.panels.total}`],
     ["Character references", `${progress.characters.with_image} / ${progress.characters.total}`],
     ["Asset references", `${progress.assets.with_image} / ${progress.assets.total}`],
+    ["Audio cues with sound", `${progress.cues.with_audio} / ${progress.cues.total}`],
     ["Planned runtime", `${Math.floor(progress.planned_seconds / 60)}m ${progress.planned_seconds % 60}s`],
   ];
   return (
@@ -181,22 +182,30 @@ export function Scenes() {
   );
 }
 
+const voiceOptions = (voices: string[], unset: string): [string, string][] => [
+  ["", unset], ...voices.map((v): [string, string] => [v, v]),
+];
+
 export function Characters() {
   const { data, act } = useStudio();
+  const fields: Field[] = [
+    ...CHARACTER,
+    { name: "voice", label: "Speaking voice", type: "select", options: voiceOptions(data.voices, "Default voice") },
+  ];
   const base = `/projects/${data.project.id}/characters`;
   return (
     <>
       <BatchButton type="character_reference" label="Generate all missing references" />
       <div className="project-grid">
         {data.characters.map((c) => (
-          <RecordCard key={c.id} title={c.name} badge={c.role} detail={c.description} fields={CHARACTER} record={c} path={`${base}/${c.id}`}>
+          <RecordCard key={c.id} title={c.name} badge={c.role} detail={c.description} fields={fields} record={c} path={`${base}/${c.id}`}>
             <GenerateButton type="character_reference" targetId={c.id} label="Generate reference" />
             <MediaList ownerType="character" ownerId={c.id} accept={IMAGES} />
           </RecordCard>
         ))}
       </div>
       <h2>New character</h2>
-      <RecordForm fields={CHARACTER} submitLabel="Add character" onSubmit={(v) => act(() => send(base, "POST", v), "Character added.")} />
+      <RecordForm fields={fields} submitLabel="Add character" onSubmit={(v) => act(() => send(base, "POST", v), "Character added.")} />
     </>
   );
 }
@@ -267,6 +276,7 @@ export function Jobs() {
     ...data.panels.map((p) => [p.id, p.title] as const),
     ...data.characters.map((c) => [c.id, c.name] as const),
     ...data.assets.map((a) => [a.id, a.name] as const),
+    ...data.cues.map((c) => [c.id, c.text.slice(0, 60)] as const),
   ]);
   if (!data.jobs.length) return <p className="section-description">No generation jobs yet.</p>;
   return (
@@ -275,7 +285,7 @@ export function Jobs() {
       <tbody>
         {data.jobs.map((job) => (
           <tr key={job.id}>
-            <td>{job.type.replaceAll("_", " ")}</td>
+            <td>{job.type === "cue_audio" ? "audio" : job.type.replaceAll("_", " ")}</td>
             <td>{names.get(job.target_id) ?? "—"}</td>
             <td>{job.status}{job.status === "running" && ` ${Math.round(job.progress * 100)}%`}</td>
             <td className="job-error">{job.error}</td>

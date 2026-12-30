@@ -50,6 +50,46 @@ ComfyUI API-format files in `apps/api/app/workflows`; edit them or set
 A generated clip is at most 5 seconds (`VIDEO_MAX_SECONDS`), so split longer
 shots. A shot's video starts from its first storyboard image when there is one.
 
+## Audio
+
+Add dialogue, sound effects and music in the **Audio** tab. Film assembly places
+each one at its shot's start plus the offset you set.
+
+| Sound | Model (licence) | Runs on |
+|---|---|---|
+| Dialogue | Kokoro 82M (Apache 2.0) | This PC's CPU |
+| Music | ACE-Step 1.5 (MIT) | ComfyUI |
+| Sound effects | Stable Audio 3 Medium (Stability AI Community License) | ComfyUI |
+
+Stable Audio 3 is **not** an open-source licence: commercial use requires
+registration with Stability AI and is limited to organisations under US$1M
+annual revenue. Read it before releasing a film that uses its effects.
+
+### Set up dialogue (about 350 MB, no GPU needed)
+
+```powershell
+cd apps\api
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,speech]"
+New-Item -ItemType Directory -Force data\models
+$release = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+curl.exe -L -o data\models\kokoro-v1.0.onnx "$release/kokoro-v1.0.onnx"
+curl.exe -L -o data\models\voices-v1.0.bin "$release/voices-v1.0.bin"
+```
+
+Restart the API afterwards. Kokoro uses espeak-ng and phonemizer, which are
+GPL-licensed; check this before distributing the app. Voices are preset (no
+voice cloning) and offer limited emotional control.
+
+### Music and effect model files
+
+| ComfyUI folder | File |
+|---|---|
+| `models/diffusion_models` | `acestep_v1.5_turbo.safetensors` |
+| `models/text_encoders` | `qwen_0.6b_ace15.safetensors`, `qwen_4b_ace15.safetensors` |
+| `models/vae` | `ace_1.5_vae.safetensors` |
+| `models/checkpoints` | `stable_audio_3_medium.safetensors` |
+| `models/text_encoders` | `t5gemma_b_b_ul2.safetensors` |
+
 ## Film assembly
 
 Shots are joined in scene and shot order. Audio on a shot starts with that shot;
@@ -61,7 +101,7 @@ The database and media are in `apps/api/data`. Back up that folder.
 
 ## Not built yet
 
-- AI generation of dialogue, sound effects and music (upload audio instead)
+- Lip sync and voice cloning
 - Deployment, GPU provisioning, scheduling, spending limits and shutdown
 - Off-machine backup of outputs
 - User accounts

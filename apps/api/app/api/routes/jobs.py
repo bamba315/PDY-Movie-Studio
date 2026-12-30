@@ -15,6 +15,7 @@ OWNER_OF = {
     "shot_video": ("shot", "video"),
     "blender_render": ("shot", "video"),
     "assemble_film": ("project", "video"),
+    "cue_audio": ("cue", "audio"),
 }
 
 CANDIDATES = {
@@ -27,6 +28,7 @@ CANDIDATES = {
         "SELECT shots.id FROM shots JOIN scenes ON scenes.id = shots.scene_id "
         "WHERE scenes.project_id = ? ORDER BY scenes.scene_number, shots.shot_number"
     ),
+    "cue_audio": "SELECT id FROM audio_cues WHERE project_id = ? ORDER BY created_at",
 }
 
 
@@ -104,7 +106,10 @@ def create_batch(project_id: str, payload: BatchCreate):
     with get_connection() as connection:
         require_project(connection, project_id)
         for row in connection.execute(CANDIDATES[payload.type], (project_id,)).fetchall():
-            if media_store.latest(connection, owner_type, row["id"], kind):
+            outdated = payload.type == "cue_audio" and connection.execute(
+                "SELECT 1 FROM audio_cues WHERE id = ? AND status = 'outdated'", (row["id"],)
+            ).fetchone()
+            if media_store.latest(connection, owner_type, row["id"], kind) and not outdated:
                 continue
             if payload.type == "shot_video" and (problem := too_long(connection, row["id"])):
                 skipped.append({"target_id": row["id"], "reason": problem})

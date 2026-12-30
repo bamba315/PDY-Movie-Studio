@@ -12,7 +12,7 @@ from app.services.project_database import get_connection
 
 router = APIRouter(prefix="/projects", tags=["Media"])
 
-OwnerType = Literal["project", "character", "asset", "panel", "shot"]
+OwnerType = Literal["project", "character", "asset", "panel", "shot", "cue"]
 
 
 def require_media(connection, project_id: str, media_id: str):

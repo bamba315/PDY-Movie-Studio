@@ -14,6 +14,7 @@ JOB_TARGET_TABLES = {
     "shot_video": "shots",
     "blender_render": "shots",
     "assemble_film": "projects",
+    "cue_audio": "audio_cues",
 }
 
 

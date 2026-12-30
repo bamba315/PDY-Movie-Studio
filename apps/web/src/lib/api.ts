@@ -15,7 +15,7 @@ export type Shot = {
 };
 export type Character = {
   id: string; name: string; role: string; description: string;
-  visual_prompt: string; voice_description: string;
+  visual_prompt: string; voice_description: string; voice: string;
 };
 export type Asset = {
   id: string; kind: string; name: string; description: string;
@@ -24,6 +24,11 @@ export type Asset = {
 export type Panel = {
   id: string; shot_id: string; panel_number: number; title: string; description: string;
   visual_prompt: string; camera_framing: string; status: string;
+};
+export type Cue = {
+  id: string; shot_id: string | null; character_id: string | null; kind: "dialogue" | "sfx" | "music";
+  text: string; lyrics: string; voice: string; speed: number; seconds: number | null;
+  bpm: number | null; start_offset: number; volume: number; status: string;
 };
 export type Media = {
   id: string; owner_type: string; owner_id: string; kind: "image" | "video" | "audio" | "model";
@@ -39,11 +44,12 @@ export type Progress = {
   panels: { total: number; with_image: number };
   characters: { total: number; with_image: number };
   assets: { total: number; with_image: number };
+  cues: { total: number; with_audio: number };
   planned_seconds: number;
 };
 export type Studio = {
   project: Project; scenes: Scene[]; shots: Shot[]; characters: Character[];
-  assets: Asset[]; panels: Panel[]; media: Media[]; jobs: Job[]; progress: Progress;
+  assets: Asset[]; panels: Panel[]; cues: Cue[]; voices: string[]; media: Media[]; jobs: Job[]; progress: Progress;
 };
 
 type ValidationIssue = { loc: (string | number)[]; msg: string };
@@ -91,7 +97,7 @@ export function mediaUrl(projectId: string, mediaId: string) {
 
 export async function loadStudio(id: string): Promise<Studio> {
   const base = `/projects/${id}`;
-  const [project, scenes, shots, characters, assets, panels, media, jobs, progress] =
+  const [project, scenes, shots, characters, assets, panels, media, jobs, progress, cues, voices] =
     await Promise.all([
       request<Project>(base),
       request<Scene[]>(`${base}/scenes`),
@@ -102,6 +108,8 @@ export async function loadStudio(id: string): Promise<Studio> {
       request<Media[]>(`${base}/media`),
       request<Job[]>(`${base}/jobs`),
       request<Progress>(`${base}/progress`),
+      request<Cue[]>(`${base}/cues`),
+      request<string[]>("/voices"),
     ]);
-  return { project, scenes, shots, characters, assets, panels, media, jobs, progress };
+  return { project, scenes, shots, characters, assets, panels, media, jobs, progress, cues, voices };
 }

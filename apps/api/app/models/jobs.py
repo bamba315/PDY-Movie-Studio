@@ -9,6 +9,7 @@ JobType = Literal[
     "shot_video",
     "blender_render",
     "assemble_film",
+    "cue_audio",
 ]
 
 
@@ -43,7 +44,7 @@ class BatchCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal[
-        "character_reference", "asset_reference", "storyboard_image", "shot_video"
+        "character_reference", "asset_reference", "storyboard_image", "shot_video", "cue_audio"
     ]
     params: JobParams = Field(default_factory=JobParams)
 

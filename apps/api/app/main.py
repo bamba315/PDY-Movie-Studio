@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
-    assets, characters, jobs, media, pipeline, progress, projects, shots, storyboards, system,
+    assets, audio, characters, jobs, media, pipeline, progress, projects, shots, storyboards, system,
 )
 from app.core.config import get_settings
 from app.services.character_database import initialize_character_database
@@ -55,7 +55,7 @@ app.add_middleware(
 )
 
 for module in (
-    system, projects, pipeline, characters, shots, storyboards, assets, media, jobs, progress
+    system, projects, pipeline, characters, shots, storyboards, assets, media, jobs, progress, audio
 ):
     app.include_router(module.router, prefix=settings.api_prefix)
 

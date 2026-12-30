@@ -49,4 +49,28 @@ def initialize_studio_database() -> None:
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_media_owner ON media(owner_type, owner_id);
+
+            CREATE TABLE IF NOT EXISTS audio_cues (
+                id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                shot_id TEXT REFERENCES shots(id) ON DELETE CASCADE,
+                character_id TEXT REFERENCES characters(id) ON DELETE SET NULL,
+                kind TEXT NOT NULL,
+                text TEXT NOT NULL,
+                lyrics TEXT NOT NULL DEFAULT '',
+                voice TEXT NOT NULL DEFAULT '',
+                speed REAL NOT NULL DEFAULT 1.0,
+                seconds REAL,
+                bpm INTEGER,
+                start_offset REAL NOT NULL DEFAULT 0,
+                volume REAL NOT NULL DEFAULT 1.0,
+                status TEXT NOT NULL DEFAULT 'planned',
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
         """)
+
+        # Databases created before characters had a voice.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(characters)")}
+        if "voice" not in columns:
+            connection.execute("ALTER TABLE characters ADD COLUMN voice TEXT NOT NULL DEFAULT ''")

@@ -40,6 +40,10 @@ def project_progress(project_id: str):
                 "total": count("SELECT COUNT(*) FROM assets WHERE project_id = ?"),
                 "with_image": with_media("asset", "image"),
             },
+            "cues": {
+                "total": count("SELECT COUNT(*) FROM audio_cues WHERE project_id = ?"),
+                "with_audio": with_media("cue", "audio"),
+            },
             "planned_seconds": count(f"SELECT COALESCE(SUM(shots.duration_seconds), 0) {shots}"),
             "jobs": {row["status"]: row["total"] for row in rows},
         }
