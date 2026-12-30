@@ -1,0 +1,388 @@
+﻿"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
+const API_PREFIX = "/api/v1";
+
+type Project = {
+  id: string;
+  title: string;
+  description: string;
+  genre: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type ServiceStatus = {
+  connected?: boolean;
+  message?: string;
+  environment?: string;
+};
+
+export default function Dashboard() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [comfyOnline, setComfyOnline] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [genre, setGenre] = useState("");
+
+  const loadProjects = useCallback(async () => {
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/projects`, {
+        cache: "no-store",
+      });
+
+      if (!response.ok) throw new Error("Could not load productions.");
+
+      const data: Project[] = await response.json();
+      setProjects(data);
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to load projects.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const checkServices = useCallback(async () => {
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/health`, {
+        cache: "no-store",
+      });
+      setBackendOnline(response.ok);
+    } catch {
+      setBackendOnline(false);
+    }
+
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/engines/comfyui/status`, {
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error();
+      const data: ServiceStatus = await response.json();
+      setComfyOnline(Boolean(data.connected));
+    } catch {
+      setComfyOnline(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProjects();
+    void checkServices();
+
+    const timer = setInterval(() => {
+      void checkServices();
+    }, 10000);
+
+    return () => clearInterval(timer);
+  }, [loadProjects, checkServices]);
+
+  async function createProject(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!title.trim()) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/projects`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          genre: genre.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Could not create project.");
+      }
+
+      setTitle("");
+      setDescription("");
+      setGenre("");
+      setShowForm(false);
+      setNotice("Production created successfully.");
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Project creation failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteProject(project: Project) {
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return;
+
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch(
+        `${API}${API_PREFIX}/projects/${project.id}`,
+        { method: "DELETE" }
+      );
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Could not delete project.");
+      }
+
+      if (selectedProject?.id === project.id) setSelectedProject(null);
+
+      setNotice("Production deleted.");
+      await loadProjects();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Delete failed.");
+    }
+  }
+
+  function formatDate(value: string) {
+    return new Date(value).toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  }
+
+  return (
+    <main className="dashboard">
+      <aside className="sidebar">
+        <div className="brand">
+          <div className="brand-mark">P</div>
+          <div><strong>PDY</strong><span>MOVIE STUDIO</span></div>
+        </div>
+
+        <div className="sidebar-label">WORKSPACE</div>
+        <nav className="navigation">
+          <a className="nav-link active" href="#overview"><span>▦</span> Overview</a>
+          <a className="nav-link" href="#productions"><span>▣</span> Productions</a>
+          <a className="nav-link" href="#workflow"><span>⌘</span> Workflow</a>
+          <a className="nav-link" href="#engines"><span>◈</span> AI Engines</a>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-label">SYSTEM</div>
+          <div className="sidebar-system"><span className="system-indicator" /> Development environment</div>
+          <div className="sidebar-version">PDY Movie Studio · v0.1.0</div>
+        </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div className="breadcrumb">Workspace <span>/</span> Overview</div>
+          <div className="topbar-right">
+            <span className="environment-tag">LOCAL DEVELOPMENT</span>
+            <div className="avatar">PD</div>
+          </div>
+        </header>
+
+        <div className="content">
+          <section className="welcome" id="overview">
+            <div>
+              <div className="eyebrow">YOUR CREATIVE WORKSPACE</div>
+              <h1>Welcome to <span>PDY Movie Studio.</span></h1>
+              <p>Your production environment for building animated films with AI.</p>
+            </div>
+            <button className="refresh-button" onClick={() => { void loadProjects(); void checkServices(); }}>
+              ↻ Refresh system
+            </button>
+          </section>
+
+          {error && <div className="message error-message">{error}</div>}
+          {notice && <div className="message success-message">{notice}</div>}
+
+          <section className="metrics">
+            <article className="metric-card">
+              <div className="metric-heading">PRODUCTIONS <span>▣</span></div>
+              <div className="metric-value">{projects.length}</div>
+              <div className="metric-note">Saved movie projects</div>
+            </article>
+            <article className="metric-card">
+              <div className="metric-heading">AI ENGINES <span>◈</span></div>
+              <div className="metric-value">1</div>
+              <div className="metric-note">ComfyUI integration configured</div>
+            </article>
+            <article className="metric-card">
+              <div className="metric-heading">GPU WORKERS <span>▤</span></div>
+              <div className="metric-value">0</div>
+              <div className="metric-note">No remote GPU workers running</div>
+            </article>
+          </section>
+
+          <section className="section" id="productions">
+            <div className="section-heading">
+              <div>
+                <div className="eyebrow">PROJECT MANAGEMENT</div>
+                <h2>Your productions</h2>
+                <p>Create and manage your movie projects.</p>
+              </div>
+              <button className="primary-button" onClick={() => setShowForm(!showForm)}>
+                {showForm ? "Close form" : "+ New production"}
+              </button>
+            </div>
+
+            {showForm && (
+              <form className="project-form" onSubmit={createProject}>
+                <h3>Create a production</h3>
+
+                <label htmlFor="project-title">Production title</label>
+                <input
+                  id="project-title"
+                  value={title}
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Enter your movie title"
+                  maxLength={150}
+                  required
+                />
+
+                <label htmlFor="project-genre">Genre</label>
+                <input
+                  id="project-genre"
+                  value={genre}
+                  onChange={(event) => setGenre(event.target.value)}
+                  placeholder="e.g. Animation, Adventure, Fantasy"
+                  maxLength={80}
+                />
+
+                <label htmlFor="project-description">Description</label>
+                <textarea
+                  id="project-description"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="Describe the movie concept..."
+                  maxLength={5000}
+                  rows={4}
+                />
+
+                <button className="primary-button" type="submit" disabled={saving}>
+                  {saving ? "Creating..." : "Create production"}
+                </button>
+              </form>
+            )}
+
+            {loading ? (
+              <div className="empty-state"><p>Loading productions...</p></div>
+            ) : projects.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon">▣</div>
+                <h3>No productions yet</h3>
+                <p>Create your first movie project to begin building your production.</p>
+              </div>
+            ) : (
+              <div className="project-grid">
+                {projects.map((project) => (
+                  <article className="project-card" key={project.id}>
+                    <div className="project-card-top">
+                      <span className="project-symbol">▶</span>
+                      <span className="project-status">{project.status}</span>
+                    </div>
+                    <h3>{project.title}</h3>
+                    <p className="project-genre">{project.genre || "Genre not specified"}</p>
+                    <p className="project-description">
+                      {project.description || "No project description added."}
+                    </p>
+                    <div className="project-card-footer">
+                      <span>Created {formatDate(project.created_at)}</span>
+                      <div>
+                        <button className="text-button" onClick={() => setSelectedProject(project)}>View</button>
+                        <button className="text-button danger-text" onClick={() => void deleteProject(project)}>Delete</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {selectedProject && (
+            <section className="section project-details">
+              <div className="section-heading">
+                <div>
+                  <div className="eyebrow">PRODUCTION DETAILS</div>
+                  <h2>{selectedProject.title}</h2>
+                </div>
+                <button className="refresh-button" onClick={() => setSelectedProject(null)}>Close details</button>
+              </div>
+              <div className="details-panel">
+                <p><strong>Project ID:</strong> {selectedProject.id}</p>
+                <p><strong>Genre:</strong> {selectedProject.genre || "Not specified"}</p>
+                <p><strong>Status:</strong> {selectedProject.status}</p>
+                <p><strong>Created:</strong> {formatDate(selectedProject.created_at)}</p>
+                <p><strong>Description:</strong> {selectedProject.description || "No description provided."}</p>
+              </div>
+            </section>
+          )}
+
+          <section className="section" id="workflow">
+            <div className="eyebrow">PRODUCTION PIPELINE</div>
+            <h2>Creative workflow</h2>
+            <p className="section-description">The planned stages of the movie production pipeline.</p>
+            <div className="workflow-grid">
+              {[
+                ["01", "Story development", "Screenplay, characters and story structure"],
+                ["02", "Pre-production", "Storyboards, scenes and shot planning"],
+                ["03", "AI generation", "Visual generation and animation"],
+                ["04", "Post-production", "Audio, editing and final rendering"],
+              ].map(([number, heading, description]) => (
+                <article className="workflow-card" key={number}>
+                  <span className="workflow-number">{number}</span>
+                  <h3>{heading}</h3>
+                  <p>{description}</p>
+                  <span className="planned-tag">PLANNED</span>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="section" id="engines">
+            <div className="eyebrow">INFRASTRUCTURE</div>
+            <h2>System connections</h2>
+            <p className="section-description">Live connection checks against your local backend services.</p>
+            <div className="engine-list">
+              <div className="engine-row">
+                <div className="engine-icon">API</div>
+                <div className="engine-info">
+                  <strong>PDY Backend API</strong>
+                  <span>FastAPI · http://127.0.0.1:8000</span>
+                </div>
+                <span className={`status ${backendOnline === null ? "checking" : backendOnline ? "online" : "offline"}`}>
+                  <span className="status-dot" />{backendOnline === null ? "Checking" : backendOnline ? "Connected" : "Offline"}
+                </span>
+              </div>
+              <div className="engine-row">
+                <div className="engine-icon comfy-icon">C</div>
+                <div className="engine-info">
+                  <strong>ComfyUI</strong>
+                  <span>http://127.0.0.1:8188</span>
+                </div>
+                <span className={`status ${comfyOnline === null ? "checking" : comfyOnline ? "online" : "offline"}`}>
+                  <span className="status-dot" />{comfyOnline === null ? "Checking" : comfyOnline ? "Connected" : "Offline"}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <footer className="footer">
+            <span>PDY MOVIE STUDIO</span>
+            <span>Built for independent AI-powered film production.</span>
+          </footer>
+        </div>
+      </section>
+    </main>
+  );
+}

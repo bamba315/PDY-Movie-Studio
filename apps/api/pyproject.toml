@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdy-movie-studio-api"
+version = "0.1.0"
+description = "Backend API for PDY Movie Studio"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.135",
+    "uvicorn[standard]>=0.34",
+    "pydantic-settings>=2.8",
+    "httpx>=0.28",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
