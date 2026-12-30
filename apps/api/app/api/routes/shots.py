@@ -5,7 +5,9 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.shots import ShotCreate, ShotUpdate
-from app.services.deletion import delete_shot_records
+from app.services import media_store
+from app.services.common import require_project, update_fields
+from app.services.deletion import delete_shot_records, prune_orphans
 from app.services.project_database import get_connection
 
 
@@ -27,6 +29,19 @@ def verify_scene(connection, project_id: str, scene_id: str):
 
     if scene is None:
         raise HTTPException(status_code=404, detail="Scene not found in this project")
+
+
+@router.get("/projects/{project_id}/shots")
+def list_project_shots(project_id: str):
+    """Every shot in film order, so a long film needs one request."""
+    with get_connection() as connection:
+        require_project(connection, project_id)
+        rows = connection.execute(
+            "SELECT shots.* FROM shots JOIN scenes ON scenes.id = shots.scene_id "
+            "WHERE scenes.project_id = ? ORDER BY scenes.scene_number, shots.shot_number",
+            (project_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
 
 
 @router.get("/projects/{project_id}/scenes/{scene_id}/shots")
@@ -105,10 +120,7 @@ def update_shot(
     shot_id: str,
     payload: ShotUpdate,
 ):
-    changes = payload.model_dump(exclude_unset=True)
-
-    if not changes:
-        raise HTTPException(status_code=400, detail="No update fields supplied")
+    changes = update_fields(payload, nullable=("duration_seconds",))
 
     if "title" in changes and changes["title"] is not None:
         changes["title"] = changes["title"].strip()
@@ -176,5 +188,8 @@ def delete_shot(project_id: str, scene_id: str, shot_id: str):
 
         if not delete_shot_records(connection, scene_id, shot_id):
             raise HTTPException(status_code=404, detail="Shot not found")
+        paths = prune_orphans(connection)
+
+    media_store.remove_files(paths)
 
     return {"message": "Shot deleted", "shot_id": shot_id}

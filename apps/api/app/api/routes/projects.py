@@ -3,7 +3,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 
+from app.models.jobs import ProjectUpdate
 from app.models.project import ProjectCreate
+from app.services import media_store
+from app.services.common import update_fields
 from app.services.deletion import delete_project_records
 from app.services.project_database import get_connection
 
@@ -57,6 +60,20 @@ def get_project(project_id: str):
 
     return dict(row)
 
+@router.patch("/{project_id}")
+def update_project(project_id: str, payload: ProjectUpdate):
+    changes = update_fields(payload)
+    changes["updated_at"] = utc_now()
+    assignments = ", ".join(f"{field} = ?" for field in changes)
+
+    with get_connection() as connection:
+        connection.execute(
+            f"UPDATE projects SET {assignments} WHERE id = ?",
+            (*changes.values(), project_id),
+        )
+
+    return get_project(project_id)
+
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(project_id: str):
     with get_connection() as connection:
@@ -64,5 +81,7 @@ def delete_project(project_id: str):
 
     if not found:
         raise HTTPException(status_code=404, detail="Project not found")
+
+    media_store.remove_project_folder(project_id)
 
     return None

@@ -4,7 +4,9 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.pipeline import ScreenplayUpdate, SceneCreate, SceneUpdate
-from app.services.deletion import delete_scene_records
+from app.services import media_store
+from app.services.common import update_fields
+from app.services.deletion import delete_scene_records, prune_orphans
 from app.services.project_database import get_connection
 
 router = APIRouter(prefix="/projects", tags=["Production Pipeline"])
@@ -125,10 +127,7 @@ def create_scene(project_id: str, payload: SceneCreate):
 
 @router.patch("/{project_id}/scenes/{scene_id}")
 def update_scene(project_id: str, scene_id: str, payload: SceneUpdate):
-    changes = payload.model_dump(exclude_unset=True)
-
-    if not changes:
-        raise HTTPException(status_code=400, detail="No changes supplied")
+    changes = update_fields(payload, nullable=("duration_seconds",))
 
     allowed = {
         "scene_number", "title", "location",
@@ -188,5 +187,7 @@ def delete_scene(project_id: str, scene_id: str):
 
         if not delete_scene_records(connection, project_id, scene_id):
             raise HTTPException(status_code=404, detail="Scene not found")
+        paths = prune_orphans(connection)
 
+    media_store.remove_files(paths)
     return None

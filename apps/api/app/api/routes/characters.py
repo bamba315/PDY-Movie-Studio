@@ -4,6 +4,9 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.characters import CharacterCreate, CharacterUpdate
+from app.services import media_store
+from app.services.common import update_fields
+from app.services.deletion import prune_orphans
 from app.services.project_database import get_connection
 
 router = APIRouter(tags=["Character Bible"])
@@ -70,9 +73,7 @@ def create_character(project_id: str, payload: CharacterCreate):
 
 @router.patch("/projects/{project_id}/characters/{character_id}")
 def update_character(project_id: str, character_id: str, payload: CharacterUpdate):
-    changes = payload.model_dump(exclude_unset=True)
-    if not changes:
-        raise HTTPException(status_code=400, detail="No update fields supplied")
+    changes = update_fields(payload)
 
     allowed = {"name", "role", "description", "visual_prompt", "voice_description"}
     if not set(changes).issubset(allowed):
@@ -113,5 +114,7 @@ def delete_character(project_id: str, character_id: str):
         )
         if cursor.rowcount == 0:
             raise HTTPException(status_code=404, detail="Character not found")
+        paths = prune_orphans(connection)
 
+    media_store.remove_files(paths)
     return {"message": "Character deleted", "character_id": character_id}

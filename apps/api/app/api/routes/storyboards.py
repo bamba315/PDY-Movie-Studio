@@ -5,6 +5,9 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.storyboard import StoryboardCreate, StoryboardUpdate
+from app.services import media_store
+from app.services.common import update_fields
+from app.services.deletion import prune_orphans
 from app.services.project_database import get_connection
 
 
@@ -104,10 +107,7 @@ def update_storyboard(
     panel_id: str,
     payload: StoryboardUpdate,
 ):
-    changes = payload.model_dump(exclude_unset=True)
-
-    if not changes:
-        raise HTTPException(status_code=400, detail="No fields supplied")
+    changes = update_fields(payload, nullable=("image_path",))
 
     changes["updated_at"] = utc_now()
 
@@ -164,5 +164,7 @@ def delete_storyboard(project_id: str, panel_id: str):
                 status_code=404,
                 detail="Storyboard panel not found",
             )
+        paths = prune_orphans(connection)
 
+    media_store.remove_files(paths)
     return {"message": "Storyboard panel deleted", "panel_id": panel_id}

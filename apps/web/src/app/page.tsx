@@ -1,5 +1,6 @@
 ﻿"use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
@@ -30,7 +31,6 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -77,14 +77,19 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    void loadProjects();
-    void checkServices();
+    const first = setTimeout(() => {
+      void loadProjects();
+      void checkServices();
+    }, 0);
 
     const timer = setInterval(() => {
       void checkServices();
     }, 10000);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
   }, [loadProjects, checkServices]);
 
   async function createProject(event: React.FormEvent<HTMLFormElement>) {
@@ -141,8 +146,6 @@ export default function Dashboard() {
         const data = await response.json();
         throw new Error(data.detail || "Could not delete project.");
       }
-
-      if (selectedProject?.id === project.id) setSelectedProject(null);
 
       setNotice("Production deleted.");
       await loadProjects();
@@ -299,7 +302,7 @@ export default function Dashboard() {
                     <div className="project-card-footer">
                       <span>Created {formatDate(project.created_at)}</span>
                       <div>
-                        <button className="text-button" onClick={() => setSelectedProject(project)}>View</button>
+                        <Link className="text-button" href={`/projects/${project.id}`}>Open</Link>
                         <button className="text-button danger-text" onClick={() => void deleteProject(project)}>Delete</button>
                       </div>
                     </div>
@@ -309,29 +312,10 @@ export default function Dashboard() {
             )}
           </section>
 
-          {selectedProject && (
-            <section className="section project-details">
-              <div className="section-heading">
-                <div>
-                  <div className="eyebrow">PRODUCTION DETAILS</div>
-                  <h2>{selectedProject.title}</h2>
-                </div>
-                <button className="refresh-button" onClick={() => setSelectedProject(null)}>Close details</button>
-              </div>
-              <div className="details-panel">
-                <p><strong>Project ID:</strong> {selectedProject.id}</p>
-                <p><strong>Genre:</strong> {selectedProject.genre || "Not specified"}</p>
-                <p><strong>Status:</strong> {selectedProject.status}</p>
-                <p><strong>Created:</strong> {formatDate(selectedProject.created_at)}</p>
-                <p><strong>Description:</strong> {selectedProject.description || "No description provided."}</p>
-              </div>
-            </section>
-          )}
-
           <section className="section" id="workflow">
             <div className="eyebrow">PRODUCTION PIPELINE</div>
             <h2>Creative workflow</h2>
-            <p className="section-description">The planned stages of the movie production pipeline.</p>
+            <p className="section-description">Open a production to work through these stages.</p>
             <div className="workflow-grid">
               {[
                 ["01", "Story development", "Screenplay, characters and story structure"],
@@ -343,7 +327,6 @@ export default function Dashboard() {
                   <span className="workflow-number">{number}</span>
                   <h3>{heading}</h3>
                   <p>{description}</p>
-                  <span className="planned-tag">PLANNED</span>
                 </article>
               ))}
             </div>

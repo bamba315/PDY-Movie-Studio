@@ -246,3 +246,34 @@ button, a { font: inherit; }
   .section-heading { align-items: flex-start; gap: 12px; flex-direction: column; }
   .project-card-footer { align-items: flex-start; flex-direction: column; }
 }
+
+/* Production workspace */
+.studio { max-width: 1300px; margin: auto; padding: 30px 28px 80px; }
+.studio h1 { margin: 16px 0; font-size: 26px; }
+.studio h2 { margin: 34px 0 8px; font-size: 18px; }
+.studio .metrics { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.studio .project-card h3 { margin: 0; }
+.studio .project-card-top { gap: 10px; }
+.studio .project-form label { display: grid; gap: 6px; margin-bottom: 12px; }
+.studio .project-form select { width: 100%; padding: 10px; background: var(--panel-light); color: var(--text); border: 1px solid var(--border); border-radius: 7px; font: inherit; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px; }
+.tabs button { background: none; border: 0; border-radius: 7px; padding: 9px 13px; color: var(--muted); cursor: pointer; }
+.tabs button.active { background: #1a1d2a; color: #c4b5fd; }
+.toast { position: sticky; top: 8px; z-index: 6; }
+.row { display: flex; gap: 14px; align-items: center; margin-top: 12px; }
+.scene { margin: 26px 0; }
+.studio details { margin: 14px 0; }
+.studio summary { cursor: pointer; color: var(--accent); margin-bottom: 10px; }
+.generate { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+.job-error { color: #ff9b9b; font-size: 12px; overflow-wrap: anywhere; }
+.media-list { display: grid; gap: 10px; margin: 10px 0; }
+.media-item { margin: 0; }
+.media-item img, .media-item video { width: 100%; max-height: 420px; object-fit: contain; border-radius: 8px; background: #000; }
+.media-item audio { width: 100%; }
+.media-item figcaption { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); gap: 8px; }
+.media-item a { color: inherit; }
+.upload { display: grid; gap: 5px; font-size: 11px; color: var(--muted); }
+.upload input { max-width: 100%; }
+.check { display: flex; gap: 8px; margin: 10px 0; }
+.jobs { width: 100%; border-collapse: collapse; }
+.jobs th, .jobs td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }

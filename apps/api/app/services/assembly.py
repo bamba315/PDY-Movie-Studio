@@ -1,0 +1,167 @@
+"""Cut the finished shots into one film with FFmpeg.
+
+Shot audio (dialogue, effects) starts where its shot starts. Audio attached
+to the project is a music or ambience bed under the whole film.
+"""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from app.core.config import get_settings
+from app.services import media_store
+from app.services.job_errors import JobError
+from app.services.processes import run_tool
+from app.services.project_database import get_connection
+
+AUDIO_BATCH = 40
+
+
+def collect_timeline(connection, project_id: str, allow_missing: bool):
+    shots = connection.execute(
+        """
+        SELECT shots.*, scenes.scene_number FROM shots
+        JOIN scenes ON scenes.id = shots.scene_id
+        WHERE scenes.project_id = ?
+        ORDER BY scenes.scene_number, shots.shot_number
+        """,
+        (project_id,),
+    ).fetchall()
+
+    timeline, missing = [], []
+    for shot in shots:
+        video = media_store.latest(connection, "shot", shot["id"], "video")
+        if video is None:
+            missing.append(f"scene {shot['scene_number']} shot {shot['shot_number']}")
+            continue
+        audio = connection.execute(
+            "SELECT path FROM media WHERE owner_type = 'shot' AND owner_id = ? AND kind = 'audio'",
+            (shot["id"],),
+        ).fetchall()
+        timeline.append((shot, video["path"], [row["path"] for row in audio]))
+
+    if missing and not allow_missing:
+        shown = ", ".join(missing[:10])
+        raise JobError(f"{len(missing)} shot(s) have no video: {shown}")
+    if not timeline:
+        raise JobError("There are no shot videos to assemble")
+    return timeline
+
+
+def media_seconds(path: Path, ffmpeg: str, check_cancelled) -> float:
+    """Length of a normalised clip, from its frame count."""
+    ffprobe = str(Path(ffmpeg).with_name(Path(ffmpeg).name.replace("ffmpeg", "ffprobe")))
+    with tempfile.TemporaryDirectory() as folder:
+        report = Path(folder) / "duration.txt"
+        run_tool(
+            [ffprobe, "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", "-o", str(report), str(path)],
+            check_cancelled,
+        )
+        return float(report.read_text().strip())
+
+
+def mix(cues, seconds: float, target: Path, check_cancelled) -> None:
+    """Mix (path, start time) pairs into one lossless track."""
+    command = [get_settings().ffmpeg_path, "-y"]
+    chains = []
+    for index, (path, start) in enumerate(cues):
+        command += ["-i", str(path)]
+        chains.append(
+            f"[{index}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+            f"adelay={round(start * 1000)}:all=1[a{index}]"
+        )
+    labels = "".join(f"[a{index}]" for index in range(len(cues)))
+    chains.append(f"{labels}amix=inputs={len(cues)}:duration=longest:normalize=0[mix]")
+    # Floating point keeps overlapping sounds from clipping between passes.
+    command += ["-filter_complex", ";".join(chains), "-map", "[mix]",
+                "-c:a", "wavpack", "-sample_fmt", "fltp", "-t", f"{seconds:.3f}", str(target)]
+    run_tool(command, check_cancelled)
+
+
+def add_soundtrack(video: Path, cues, seconds: float, work: Path, check_cancelled) -> Path:
+    # Mix in batches: a feature film has more sounds than one command can name.
+    level = 0
+    while len(cues) > 1:
+        mixed = []
+        for index in range(0, len(cues), AUDIO_BATCH):
+            target = work / f"mix_{level}_{index}.wv"
+            mix(cues[index:index + AUDIO_BATCH], seconds, target, check_cancelled)
+            mixed.append((target, 0.0))
+        cues, level = mixed, level + 1
+    if level == 0:
+        target = work / "mix_single.wv"
+        mix(cues, seconds, target, check_cancelled)
+        cues = [(target, 0.0)]
+
+    output = work / "film.mp4"
+    run_tool(
+        [get_settings().ffmpeg_path, "-y", "-i", str(video), "-i", str(cues[0][0]),
+         "-map", "0:v", "-map", "1:a", "-af", "alimiter,apad", "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "192k", "-t", f"{seconds:.3f}", str(output)],
+        check_cancelled,
+    )
+    return output
+
+
+def assemble_film(job: dict, context) -> None:
+    settings = get_settings()
+    params = job["params"]
+    width = params.get("width") or 1280
+    height = params.get("height") or 704
+    fps = settings.video_fps
+
+    with get_connection() as connection:
+        timeline = collect_timeline(connection, job["project_id"], params.get("allow_missing"))
+        music = connection.execute(
+            "SELECT path FROM media WHERE owner_type = 'project' AND owner_id = ? "
+            "AND kind = 'audio' ORDER BY created_at",
+            (job["project_id"],),
+        ).fetchall()
+
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        clips, cues, elapsed = [], [], 0.0
+        for index, (shot, video, audio) in enumerate(timeline):
+            clip = work / f"clip_{index:05d}.mp4"
+            filters = (
+                f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p"
+            )
+            limit = []
+            if shot["duration_seconds"]:
+                # Hold the last frame if the clip is shorter than planned.
+                filters += f",tpad=stop_mode=clone:stop_duration={shot['duration_seconds']}"
+                limit = ["-t", str(shot["duration_seconds"])]
+            run_tool(
+                [settings.ffmpeg_path, "-y", "-i", str(media_store.absolute_path(video)),
+                 "-an", "-vf", filters, "-c:v", "libx264", "-preset", "medium",
+                 "-crf", "18", *limit, str(clip)],
+                context.check_cancelled,
+            )
+            cues += [(media_store.absolute_path(path), elapsed) for path in audio]
+            elapsed += media_seconds(clip, settings.ffmpeg_path, context.check_cancelled)
+            clips.append(clip)
+            context.progress(0.8 * (index + 1) / len(timeline))
+
+        listing = work / "clips.txt"
+        listing.write_text("".join(f"file '{clip.name}'\n" for clip in clips), encoding="utf-8")
+        silent = work / "silent.mp4"
+        run_tool(
+            [settings.ffmpeg_path, "-y", "-f", "concat", "-safe", "0", "-i", listing.name,
+             "-c", "copy", silent.name],
+            context.check_cancelled,
+            cwd=work,
+        )
+
+        cues += [(media_store.absolute_path(row["path"]), 0.0) for row in music]
+        output = silent
+        if cues:
+            output = add_soundtrack(silent, cues, elapsed, work, context.check_cancelled)
+
+        relative = media_store.new_relative_path(job["project_id"], "film.mp4")
+        shutil.move(output, media_store.absolute_path(relative))
+
+    media_store.register(
+        job["project_id"], "project", job["project_id"], relative, "film.mp4", job["id"]
+    )

@@ -1,8 +1,10 @@
-﻿import sqlite3
-from pathlib import Path
+import sqlite3
 from contextlib import contextmanager
 
-DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "pdy_movies.db"
+from app.core.config import get_settings
+
+DATABASE_PATH = get_settings().database_path
+
 
 @contextmanager
 def get_connection():
@@ -16,6 +18,7 @@ def get_connection():
         connection.commit()
     finally:
         connection.close()
+
 
 def initialize_database():
     with get_connection() as connection:

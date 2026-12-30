@@ -1,19 +1,49 @@
-﻿from app.api.routes.pipeline import router as pipeline_router
-from app.services.pipeline_database import initialize_pipeline_database
-from app.api.routes.projects import router as projects_router
-from app.services.project_database import initialize_database
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.routes import (
+    assets, characters, jobs, media, pipeline, progress, projects, shots, storyboards, system,
+)
 from app.core.config import get_settings
-from app.api.routes.system import router as system_router
+from app.services.character_database import initialize_character_database
+from app.services.jobs import Worker
+from app.services.pipeline_database import initialize_pipeline_database
+from app.services.project_database import initialize_database
+from app.services.shot_database import initialize_shot_database
+from app.services.storyboard_database import initialize_storyboard_database
+from app.services.studio_database import initialize_studio_database
 
 settings = get_settings()
+
+# Order matters: each table comes after the tables it references.
+for initialize in (
+    initialize_database,
+    initialize_pipeline_database,
+    initialize_character_database,
+    initialize_shot_database,
+    initialize_storyboard_database,
+    initialize_studio_database,
+):
+    initialize()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    worker = Worker() if settings.worker_enabled else None
+    if worker:
+        worker.start()
+    yield
+    if worker:
+        worker.stop()
+
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Backend API for PDY Movie Studio.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -24,11 +54,10 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
-app.include_router(
-    system_router,
-    prefix=settings.api_prefix,
-    tags=["System"],
-)
+for module in (
+    system, projects, pipeline, characters, shots, storyboards, assets, media, jobs, progress
+):
+    app.include_router(module.router, prefix=settings.api_prefix)
 
 
 @app.get("/")
@@ -39,35 +68,3 @@ async def root():
         "message": "PDY Movie Studio API is running.",
         "documentation": "/docs",
     }
-
-
-# Project management API
-initialize_database()
-app.include_router(projects_router, prefix=settings.api_prefix)
-
-
-
-initialize_pipeline_database()
-app.include_router(pipeline_router, prefix=settings.api_prefix)
-
-from app.api.routes.characters import router as characters_router
-from app.services.character_database import initialize_character_database
-
-initialize_character_database()
-app.include_router(characters_router, prefix=settings.api_prefix)
-
-
-# Shot Planning
-from app.api.routes.shots import router as shots_router
-from app.services.shot_database import initialize_shot_database
-
-initialize_shot_database()
-app.include_router(shots_router, prefix=settings.api_prefix)
-
-
-# Storyboard management
-from app.api.routes.storyboards import router as storyboards_router
-from app.services.storyboard_database import initialize_storyboard_database
-
-initialize_storyboard_database()
-app.include_router(storyboards_router, prefix=settings.api_prefix)

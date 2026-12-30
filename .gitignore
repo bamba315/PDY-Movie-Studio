@@ -45,6 +45,11 @@ temp/
 models/
 # The API's Pydantic schemas are source code, not model weights
 !apps/api/app/models/
+# Local databases, stored media and packaging output
+*.db
+*.db-journal
+apps/api/data/
+*.egg-info/
 generated/
 outputs/
 renders/
