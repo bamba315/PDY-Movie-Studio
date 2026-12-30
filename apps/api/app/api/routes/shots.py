@@ -5,6 +5,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.shots import ShotCreate, ShotUpdate
+from app.services.deletion import delete_shot_records
 from app.services.project_database import get_connection
 
 
@@ -173,15 +174,7 @@ def delete_shot(project_id: str, scene_id: str, shot_id: str):
     with get_connection() as connection:
         verify_scene(connection, project_id, scene_id)
 
-        cursor = connection.execute(
-            """
-            DELETE FROM shots
-            WHERE id = ? AND scene_id = ?
-            """,
-            (shot_id, scene_id),
-        )
-
-        if cursor.rowcount == 0:
+        if not delete_shot_records(connection, scene_id, shot_id):
             raise HTTPException(status_code=404, detail="Shot not found")
 
     return {"message": "Shot deleted", "shot_id": shot_id}

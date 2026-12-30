@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.pipeline import ScreenplayUpdate, SceneCreate, SceneUpdate
+from app.services.deletion import delete_scene_records
 from app.services.project_database import get_connection
 
 router = APIRouter(prefix="/projects", tags=["Production Pipeline"])
@@ -185,12 +186,7 @@ def delete_scene(project_id: str, scene_id: str):
     with get_connection() as connection:
         require_project(connection, project_id)
 
-        cursor = connection.execute(
-            "DELETE FROM scenes WHERE id = ? AND project_id = ?",
-            (scene_id, project_id),
-        )
-
-        if cursor.rowcount == 0:
+        if not delete_scene_records(connection, project_id, scene_id):
             raise HTTPException(status_code=404, detail="Scene not found")
 
     return None

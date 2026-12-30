@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, status
 
 from app.models.project import ProjectCreate
+from app.services.deletion import delete_project_records
 from app.services.project_database import get_connection
 
 router = APIRouter(prefix="/projects", tags=["Projects"])
@@ -59,12 +60,9 @@ def get_project(project_id: str):
 @router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(project_id: str):
     with get_connection() as connection:
-        cursor = connection.execute(
-            "DELETE FROM projects WHERE id = ?",
-            (project_id,),
-        )
+        found = delete_project_records(connection, project_id)
 
-    if cursor.rowcount == 0:
+    if not found:
         raise HTTPException(status_code=404, detail="Project not found")
 
     return None
