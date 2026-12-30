@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>Automatic updates</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; background: #11141c; color: #f1f3f8; padding: 20px; font-size: 14px; }
+    input { width: 100%; box-sizing: border-box; padding: 9px; margin: 12px 0; }
+    button { padding: 8px 18px; }
+    #error { color: #ff9b9b; }
+  </style>
+</head>
+<body>
+  <p>Updates come from your private GitHub repository. Paste a <b>fine-grained token</b> limited to
+     <b>PDY-Movie-Studio</b> with <b>Contents: Read-only</b>. It is stored encrypted on this computer.</p>
+  <form>
+    <input type="password" id="token" placeholder="github_pat_…" required autocomplete="off">
+    <button>Save</button>
+    <span id="error"></span>
+  </form>
+  <script>
+    document.querySelector("form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      window.desktop.saveToken(document.getElementById("token").value)
+        .catch((error) => { document.getElementById("error").textContent = error.message; });
+    });
+  </script>
+</body>
+</html>

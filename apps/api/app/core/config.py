@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     environment: str = "development"
 
     api_prefix: str = "/api/v1"
+    static_dir: Path | None = None
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

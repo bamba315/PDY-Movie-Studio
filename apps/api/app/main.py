@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import (
     assets, audio, characters, jobs, media, pipeline, progress, projects, shots, storyboards, system,
@@ -60,11 +61,16 @@ for module in (
     app.include_router(module.router, prefix=settings.api_prefix)
 
 
-@app.get("/")
-async def root():
-    return {
-        "application": settings.app_name,
-        "version": settings.app_version,
-        "message": "PDY Movie Studio API is running.",
-        "documentation": "/docs",
-    }
+if settings.static_dir:
+    # Desktop app: this server also serves the web interface.
+    app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="web")
+else:
+
+    @app.get("/")
+    async def root():
+        return {
+            "application": settings.app_name,
+            "version": settings.app_version,
+            "message": "PDY Movie Studio API is running.",
+            "documentation": "/docs",
+        }

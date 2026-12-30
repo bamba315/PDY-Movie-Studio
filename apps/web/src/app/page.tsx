@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000";
+const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 const API_PREFIX = "/api/v1";
 
 type Project = {
@@ -302,7 +302,7 @@ export default function Dashboard() {
                     <div className="project-card-footer">
                       <span>Created {formatDate(project.created_at)}</span>
                       <div>
-                        <Link className="text-button" href={`/projects/${project.id}`}>Open</Link>
+                        <Link className="text-button" href={`/studio?id=${project.id}`}>Open</Link>
                         <button className="text-button danger-text" onClick={() => void deleteProject(project)}>Delete</button>
                       </div>
                     </div>
@@ -341,7 +341,7 @@ export default function Dashboard() {
                 <div className="engine-icon">API</div>
                 <div className="engine-info">
                   <strong>PDY Backend API</strong>
-                  <span>FastAPI · http://127.0.0.1:8000</span>
+                  <span>FastAPI · this computer</span>
                 </div>
                 <span className={`status ${backendOnline === null ? "checking" : backendOnline ? "online" : "offline"}`}>
                   <span className="status-dot" />{backendOnline === null ? "Checking" : backendOnline ? "Connected" : "Offline"}

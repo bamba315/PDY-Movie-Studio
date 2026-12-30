@@ -1,0 +1,290 @@
+// Desktop shell: starts the backend (and ComfyUI if configured), shows the app,
+// and installs new releases from GitHub.
+const { app, BrowserWindow, Menu, dialog, ipcMain, safeStorage, shell } = require("electron");
+const { autoUpdater } = require("electron-updater");
+const { spawn, spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const net = require("node:net");
+const path = require("node:path");
+const { Readable } = require("node:stream");
+const { pipeline } = require("node:stream/promises");
+
+const REPO = { owner: "bamba315", repo: "PDY-Movie-Studio" };
+const SPEECH_FILES = ["kokoro-v1.0.onnx", "voices-v1.0.bin"];
+const SPEECH_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/";
+const exe = process.platform === "win32" ? ".exe" : "";
+
+const children = [];
+let window = null;
+let baseUrl = "";
+let quitting = false;
+
+// Everything the user makes lives here, so updates never touch it.
+const home = () => app.getPath("userData");
+const dataDir = () => path.join(home(), "data");
+const resource = (...parts) =>
+  path.join(app.isPackaged ? process.resourcesPath : path.join(__dirname, "resources"), ...parts);
+
+function readSettings() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(home(), "desktop.json"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+
+function writeSettings(changes) {
+  fs.writeFileSync(path.join(home(), "desktop.json"), JSON.stringify({ ...readSettings(), ...changes }, null, 2));
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function start(name, command, args, options) {
+  const log = fs.openSync(path.join(home(), `${name}.log`), "w");
+  const child = spawn(command, args, { ...options, windowsHide: true, stdio: ["ignore", log, log] });
+  child.on("error", (error) => dialog.showErrorBox(`Could not start ${name}`, error.message));
+  children.push(child);
+  return child;
+}
+
+function stopAll() {
+  for (const child of children.splice(0)) {
+    if (child.exitCode !== null || !child.pid) continue;
+    // FFmpeg and Blender are grandchildren; take the whole tree on Windows.
+    if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+    else child.kill();
+  }
+}
+
+/** A copy of the database from before each new version first opens it. */
+function backupDatabase() {
+  const database = path.join(dataDir(), "pdy_movies.db");
+  if (!fs.existsSync(database) || readSettings().version === app.getVersion()) return;
+  const folder = path.join(home(), "backups");
+  fs.mkdirSync(folder, { recursive: true });
+  fs.copyFileSync(database, path.join(folder, `before-${app.getVersion()}.db`));
+}
+
+async function startBackend() {
+  fs.mkdirSync(path.join(dataDir(), "models"), { recursive: true });
+  backupDatabase();
+  writeSettings({ version: app.getVersion() });
+
+  const port = await freePort();
+  baseUrl = `http://127.0.0.1:${port}`;
+  const tool = (name, fallback) => (fs.existsSync(resource("bin", name + exe)) ? resource("bin", name + exe) : fallback);
+  const backend = start("backend", resource("backend", `pdy-backend${exe}`), [], {
+    cwd: home(), // a .env file placed here overrides the defaults
+    env: {
+      ...process.env,
+      PORT: String(port),
+      STATIC_DIR: resource("web"),
+      DATABASE_PATH: path.join(dataDir(), "pdy_movies.db"),
+      MEDIA_ROOT: path.join(dataDir(), "media"),
+      KOKORO_MODEL_PATH: path.join(dataDir(), "models", SPEECH_FILES[0]),
+      KOKORO_VOICES_PATH: path.join(dataDir(), "models", SPEECH_FILES[1]),
+      FFMPEG_PATH: tool("ffmpeg", "ffmpeg"),
+    },
+  });
+
+  for (let attempt = 0; attempt < 120; attempt++) {
+    if (backend.exitCode !== null) break;
+    try {
+      if ((await fetch(`${baseUrl}/api/v1/health`)).ok) return;
+    } catch {
+      // Not listening yet.
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  throw new Error(`The backend did not start. See ${path.join(home(), "backend.log")}`);
+}
+
+/** Starts the Windows portable build of ComfyUI, if a folder has been chosen. */
+function startComfyUI() {
+  const folder = readSettings().comfyFolder;
+  if (!folder) return;
+  const python = path.join(folder, "python_embeded", "python.exe");
+  if (!fs.existsSync(python)) {
+    dialog.showErrorBox("ComfyUI not found", `No python_embeded\\python.exe in ${folder}`);
+    return;
+  }
+  start("comfyui", python, ["-s", path.join("ComfyUI", "main.py"), "--windows-standalone-build", "--disable-auto-launch"], { cwd: folder });
+}
+
+async function chooseComfyFolder() {
+  const result = await dialog.showOpenDialog(window, {
+    title: "Choose the ComfyUI_windows_portable folder",
+    properties: ["openDirectory"],
+  });
+  if (result.canceled) return;
+  writeSettings({ comfyFolder: result.filePaths[0] });
+  await dialog.showMessageBox(window, { message: "Saved. Restart the app to start ComfyUI with it." });
+}
+
+async function downloadSpeech() {
+  const folder = path.join(dataDir(), "models");
+  try {
+    for (const [index, file] of SPEECH_FILES.entries()) {
+      window.setProgressBar((index + 0.5) / SPEECH_FILES.length);
+      const response = await fetch(SPEECH_URL + file);
+      if (!response.ok) throw new Error(`Download failed (${response.status})`);
+      const partial = path.join(folder, `${file}.part`);
+      await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(partial));
+      fs.renameSync(partial, path.join(folder, file));
+    }
+    await dialog.showMessageBox(window, { message: "Speech model installed. Reload a production to see the voices." });
+  } catch (error) {
+    dialog.showErrorBox("Speech model", error.message);
+  } finally {
+    window.setProgressBar(-1);
+  }
+}
+
+// ---- Updates ---------------------------------------------------------------
+
+const tokenFile = () => path.join(home(), "update-token");
+
+function savedToken() {
+  try {
+    return safeStorage.decryptString(fs.readFileSync(tokenFile()));
+  } catch {
+    return "";
+  }
+}
+
+function askForToken() {
+  const prompt = new BrowserWindow({
+    parent: window, modal: true, width: 520, height: 330, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, "preload.js") },
+  });
+  prompt.loadFile(path.join(__dirname, "token.html"));
+}
+
+ipcMain.handle("save-token", (event, token) => {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows encryption is not available");
+  fs.writeFileSync(tokenFile(), safeStorage.encryptString(token.trim()));
+  BrowserWindow.fromWebContents(event.sender).close();
+  checkForUpdates(true);
+});
+
+function checkForUpdates(byUser = false) {
+  if (!app.isPackaged) return;
+  const token = savedToken();
+  if (!token) {
+    if (byUser) askForToken();
+    return;
+  }
+  autoUpdater.setFeedURL({ provider: "github", ...REPO, private: true, token });
+  autoUpdater
+    .checkForUpdates()
+    .then((result) => {
+      if (byUser && !result?.isUpdateAvailable) {
+        dialog.showMessageBox(window, { message: `Version ${app.getVersion()} is the latest.` });
+      }
+    })
+    .catch((error) => {
+      if (byUser) dialog.showErrorBox("Update check failed", error.message.slice(0, 600));
+    });
+}
+
+async function jobsRunning() {
+  try {
+    const api = `${baseUrl}/api/v1/projects`;
+    for (const project of await (await fetch(api)).json()) {
+      const jobs = await (await fetch(`${api}/${project.id}/jobs`)).json();
+      if (jobs.some((job) => job.status === "running" || job.status === "queued")) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+// A downloaded update installs when the app closes. Offer to do it now, but
+// never interrupt generation work.
+autoUpdater.on("update-downloaded", async (info) => {
+  if (await jobsRunning()) return;
+  const { response } = await dialog.showMessageBox(window, {
+    message: `Version ${info.version} is ready.`,
+    detail: "Restart now to install it, or it installs when you next close the app.",
+    buttons: ["Restart now", "Later"],
+    cancelId: 1,
+  });
+  if (response === 0) {
+    quitting = true;
+    stopAll();
+    autoUpdater.quitAndInstall();
+  }
+});
+
+// ---- Window ----------------------------------------------------------------
+
+function buildMenu() {
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    {
+      label: "Studio",
+      submenu: [
+        { label: "Open data folder", click: () => shell.openPath(home()) },
+        { label: "Choose ComfyUI folder…", click: chooseComfyFolder },
+        { label: "Download speech model (350 MB)", click: downloadSpeech },
+        { type: "separator" },
+        { role: "quit" },
+      ],
+    },
+    { label: "Edit", role: "editMenu" },
+    { label: "View", role: "viewMenu" },
+    {
+      label: "Updates",
+      submenu: [
+        { label: "Check for updates", click: () => checkForUpdates(true) },
+        { label: "Set GitHub token…", click: askForToken },
+        { label: `Version ${app.getVersion()}`, enabled: false },
+      ],
+    },
+  ]));
+}
+
+async function main() {
+  await startBackend();
+  startComfyUI();
+  window = new BrowserWindow({ width: 1360, height: 900, backgroundColor: "#090b10", title: "PDY Movie Studio" });
+  buildMenu();
+  // Media links open inside the app; anything else goes to the real browser.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(baseUrl)) return { action: "allow" };
+    if (url.startsWith("https://")) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  await window.loadURL(baseUrl);
+
+  if (app.isPackaged && !savedToken()) askForToken();
+  else checkForUpdates();
+  setInterval(checkForUpdates, 30 * 60 * 1000);
+}
+
+// Two copies would run two job workers on one database.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  app.whenReady().then(main).catch((error) => {
+    dialog.showErrorBox("PDY Movie Studio could not start", error.message);
+    app.quit();
+  });
+  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", () => {
+    if (!quitting) stopAll();
+  });
+}

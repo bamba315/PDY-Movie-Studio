@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
+// The desktop app has no Node server, so it ships plain exported files.
+const desktop = process.env.DESKTOP_BUILD === "1";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  ...(desktop
+    ? { output: "export" as const, trailingSlash: true }
+    : { cacheComponents: true, partialPrefetching: true }),
   turbopack: {
     rules: {
       "*.css": {

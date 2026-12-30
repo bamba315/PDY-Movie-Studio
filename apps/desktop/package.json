@@ -1,0 +1,53 @@
+{
+  "name": "pdy-movie-studio",
+  "productName": "PDY Movie Studio",
+  "version": "0.1.0",
+  "description": "Self-hosted AI movie production studio",
+  "author": "PDY",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.pdy.moviestudio",
+    "productName": "PDY Movie Studio",
+    "directories": {
+      "output": "out"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "token.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "."
+      }
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "artifactName": "PDY-Movie-Studio-Setup-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "bamba315",
+      "repo": "PDY-Movie-Studio",
+      "private": true,
+      "releaseType": "release"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

@@ -50,6 +50,11 @@ models/
 *.db-journal
 apps/api/data/
 *.egg-info/
+# Desktop packaging output
+apps/desktop/out/
+apps/desktop/resources/
+apps/web/out/
+*.spec
 generated/
 outputs/
 renders/

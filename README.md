@@ -105,3 +105,9 @@ The database and media are in `apps/api/data`. Back up that folder.
 - Deployment, GPU provisioning, scheduling, spending limits and shutdown
 - Off-machine backup of outputs
 - User accounts
+
+## Desktop app (Windows)
+
+Installer, automatic updates and releases: see [apps/desktop/README.md](apps/desktop/README.md).
+The packaged app includes FFmpeg (GPL) and the espeak-ng speech library (GPL);
+review those licences before giving the installer to anyone else.

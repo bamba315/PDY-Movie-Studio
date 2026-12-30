@@ -1,0 +1,108 @@
+name: Desktop app
+
+# Every change pushed to main is tested, packaged and released; installed apps
+# pick it up. Other branches are built to prove they work, but not released.
+on:
+  push:
+    branches: [main, "feature/**"]
+    paths: ["apps/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: ${{ github.ref == 'refs/heads/main' && 'write' || 'read' }}
+    # Bash stops at the first failing command; PowerShell does not.
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get FFmpeg
+        shell: pwsh
+        run: |
+          curl.exe -sSfL -o ffmpeg.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          Expand-Archive ffmpeg.zip ffmpeg
+          New-Item -ItemType Directory -Force apps/desktop/resources/bin | Out-Null
+          Copy-Item ffmpeg/*/bin/ffmpeg.exe, ffmpeg/*/bin/ffprobe.exe apps/desktop/resources/bin/
+          Copy-Item ffmpeg/*/LICENSE.txt apps/desktop/resources/bin/FFmpeg-LICENSE.txt
+          Add-Content $env:GITHUB_PATH "$PWD/apps/desktop/resources/bin"
+
+      - name: Test the backend
+        working-directory: apps/api
+        run: |
+          python -m pip install -e ".[dev,speech]" pyinstaller
+          python -m pytest -q
+
+      - name: Package the backend
+        working-directory: apps/api
+        run: >
+          pyinstaller --noconfirm --onedir --name pdy-backend
+          --distpath ../desktop/resources --workpath ../desktop/out/pyinstaller --specpath ../desktop/out
+          --paths . --add-data "${{ github.workspace }}/apps/api/app/workflows;app/workflows"
+          --collect-submodules uvicorn --collect-all kokoro_onnx --collect-all espeakng_loader
+          --collect-all language_tags --collect-all phonemizer
+          run_desktop.py
+
+      - name: Move the backend into place
+        run: mv apps/desktop/resources/pdy-backend apps/desktop/resources/backend
+
+      - name: Build the interface
+        working-directory: apps/web
+        env:
+          DESKTOP_BUILD: "1"
+        run: |
+          npm ci
+          # An empty address means "the server that served the page".
+          echo "NEXT_PUBLIC_API_BASE_URL=" > .env.production.local
+          npm run lint
+          npm run build
+          cp -r out ../desktop/resources/web
+
+      - name: Check the packaged backend starts and serves the app
+        shell: pwsh
+        run: |
+          $env:PORT = "8765"; $env:STATIC_DIR = "$PWD/apps/desktop/resources/web"
+          $env:DATABASE_PATH = "$env:RUNNER_TEMP/smoke.db"; $env:MEDIA_ROOT = "$env:RUNNER_TEMP/media"
+          $server = Start-Process apps/desktop/resources/backend/pdy-backend.exe -PassThru
+          try {
+            $ok = $false
+            foreach ($i in 1..60) {
+              Start-Sleep 1
+              try { Invoke-RestMethod http://127.0.0.1:8765/api/v1/health | Out-Null; $ok = $true; break } catch {}
+            }
+            if (-not $ok) { throw "Backend did not start" }
+            if ((Invoke-WebRequest http://127.0.0.1:8765/studio/).StatusCode -ne 200) { throw "Interface missing" }
+          } finally { Stop-Process -Id $server.Id -Force }
+
+      - name: Build the installer
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm ci
+          npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+          publish=never
+          if [ "$GITHUB_REF" = refs/heads/main ]; then publish=always; fi
+          npx electron-builder --win --publish "$publish"
+
+      - name: Keep the installer for testing
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: apps/desktop/out/*.exe
+          retention-days: 5
