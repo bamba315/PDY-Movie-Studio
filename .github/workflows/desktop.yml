@@ -17,7 +17,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
-      contents: ${{ github.ref == 'refs/heads/main' && 'write' || 'read' }}
+      contents: write # publishes releases from main
     # Bash stops at the first failing command; PowerShell does not.
     defaults:
       run:
