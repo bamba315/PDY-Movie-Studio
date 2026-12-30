@@ -57,14 +57,6 @@ initialize_character_database()
 app.include_router(characters_router, prefix=settings.api_prefix)
 
 
-# Storyboard management
-from app.api.routes.storyboards import router as storyboards_router
-from app.services.storyboard_database import initialize_storyboard_database
-
-initialize_storyboard_database()
-app.include_router(storyboards_router, prefix=settings.api_prefix)
-
-
 # Shot Planning
 from app.api.routes.shots import router as shots_router
 from app.services.shot_database import initialize_shot_database
@@ -72,3 +64,10 @@ from app.services.shot_database import initialize_shot_database
 initialize_shot_database()
 app.include_router(shots_router, prefix=settings.api_prefix)
 
+
+# Storyboard management
+from app.api.routes.storyboards import router as storyboards_router
+from app.services.storyboard_database import initialize_storyboard_database
+
+initialize_storyboard_database()
+app.include_router(storyboards_router, prefix=settings.api_prefix)

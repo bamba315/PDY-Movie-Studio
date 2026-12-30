@@ -43,6 +43,8 @@ temp/
 *.onnx
 *.gguf
 models/
+# The API's Pydantic schemas are source code, not model weights
+!apps/api/app/models/
 generated/
 outputs/
 renders/

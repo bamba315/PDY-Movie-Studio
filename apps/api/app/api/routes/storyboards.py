@@ -8,7 +8,7 @@ from app.models.storyboard import StoryboardCreate, StoryboardUpdate
 from app.services.project_database import get_connection
 
 
-router = APIRouter(tags=["Storyboards"])
+router = APIRouter(prefix="/projects", tags=["Storyboards"])
 
 
 def utc_now() -> str:
