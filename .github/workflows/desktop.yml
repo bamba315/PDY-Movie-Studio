@@ -95,9 +95,21 @@ jobs:
         run: |
           npm ci
           npm version "0.1.${{ github.run_number }}" --no-git-tag-version
-          publish=never
-          if [ "$GITHUB_REF" = refs/heads/main ]; then publish=always; fi
-          npx electron-builder --win --publish "$publish"
+          npx electron-builder --win --publish never
+
+      # One command creates the release with every file. electron-builder's own
+      # publishing creates it from two uploads at once, which GitHub rejects.
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main'
+        working-directory: apps/desktop/out
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="0.1.${{ github.run_number }}"
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "PDY Movie Studio $version" --generate-notes \
+            PDY-Movie-Studio-Setup-$version.exe PDY-Movie-Studio-Setup-$version.exe.blockmap latest.yml
 
       - name: Keep the installer for testing
         if: github.ref != 'refs/heads/main'
