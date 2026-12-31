@@ -6,11 +6,12 @@ import tempfile
 from pathlib import Path
 
 from app.core.config import get_settings
-from app.services import cast, media_store
+from app.services import cast, ltx, media_store
 from app.services.comfyui_client import ComfyUIClient, load_workflow
 from app.services.job_errors import JobError
 from app.services.processes import run_tool
 from app.services.project_database import get_connection
+from app.services.styles import project_style
 
 NEGATIVE_PROMPT = "blurry, low quality, distorted, extra limbs, watermark, text"
 
@@ -83,7 +84,7 @@ def add_references(workflow: dict, filenames: list[str]) -> dict:
 
 def run_comfy(job: dict, workflow_name: str, values: dict, start_image: Path | None,
               kind: str, owner_type: str, context, references: list[Path] = (),
-              upload_as: str = "start_image") -> dict:
+              upload_as: str = "start_image", adjust=None) -> dict:
     client = ComfyUIClient()
     try:
         prompt_id = job["engine_ref"]
@@ -96,6 +97,8 @@ def run_comfy(job: dict, workflow_name: str, values: dict, start_image: Path | N
             workflow = load_workflow(workflow_name, values)
             if references:
                 add_references(workflow, [client.upload_image(path) for path in references])
+            if adjust:
+                adjust(client, workflow)
             prompt_id = client.submit(workflow)
             context.set_engine_ref(prompt_id)
         context.progress(0.1)
@@ -125,6 +128,7 @@ def generate_image(job: dict, context) -> None:
     people = []
     with get_connection() as connection:
         row = fetch(connection, f"SELECT * FROM {table} WHERE id = ?", job["target_id"])
+        style = project_style(connection, job["project_id"])
         if job["type"] == "storyboard_image":
             shot = fetch(connection, "SELECT * FROM shots WHERE id = ?", row["shot_id"])
             people = cast.shot_cast(
@@ -142,7 +146,8 @@ def generate_image(job: dict, context) -> None:
         "vae": settings.comfyui_image_vae,
         "detail_scale": settings.image_detail_scale,
         "prompt": image_prompt(
-            job["type"], row, params.get("style"), params.get("framing") or "full_body"
+            job["type"], row, params.get("style") or style,
+            params.get("framing") or "full_body"
         ),
         "negative_prompt": params.get("negative_prompt") or NEGATIVE_PROMPT,
         "width": params.get("width") or (1024 if square else 1344),
@@ -184,29 +189,33 @@ def frame_count(seconds: int, fps: int) -> int:
 
 def generate_video(job: dict, context) -> None:
     settings = get_settings()
+    params = job["params"]
     with get_connection() as connection:
         shot = fetch(connection, "SELECT * FROM shots WHERE id = ?", job["target_id"])
         panels = connection.execute(
             "SELECT id FROM storyboard_panels WHERE shot_id = ? ORDER BY panel_number",
             (shot["id"],),
         ).fetchall()
-        start = None
-        for panel in panels:
-            image = media_store.latest(connection, "panel", panel["id"], "image")
-            if image:
-                start = media_store.absolute_path(image["path"])
-                break
+        images = [media_store.latest(connection, "panel", panel["id"], "image") for panel in panels]
+        frames = [media_store.absolute_path(image["path"]) for image in images if image]
         people = cast.shot_cast(connection, shot)
+        style = params.get("style") or project_style(connection, job["project_id"])
+        engine = connection.execute(
+            "SELECT video_engine FROM projects WHERE id = ?", (job["project_id"],)
+        ).fetchone()["video_engine"]
+        lines = connection.execute(
+            "SELECT audio_cues.text, characters.name AS speaker FROM audio_cues "
+            "LEFT JOIN characters ON characters.id = audio_cues.character_id "
+            "WHERE audio_cues.shot_id = ? AND audio_cues.kind = 'dialogue' "
+            "ORDER BY audio_cues.start_offset, audio_cues.created_at",
+            (shot["id"],),
+        ).fetchall()
 
-    params = job["params"]
     seconds = shot["duration_seconds"] or settings.video_max_seconds
     values = {
-        "video_model": settings.comfyui_video_model,
-        "text_encoder": settings.comfyui_video_text_encoder,
-        "vae": settings.comfyui_video_vae,
         "prompt": join_prompt(
             shot["visual_prompt"] or shot["description"] or shot["title"],
-            shot["camera_angle"], cast.describe(people), params.get("style"),
+            shot["camera_angle"], cast.describe(people), style,
         ),
         "negative_prompt": params.get("negative_prompt") or NEGATIVE_PROMPT,
         "width": params.get("width") or 1280,
@@ -216,6 +225,42 @@ def generate_video(job: dict, context) -> None:
         "steps": params.get("steps") or 20,
         "seed": settle_seed(job),
     }
+    start = frames[0] if frames else None
+
+    if engine == "ltx":
+        # A second storyboard picture is where the shot should end.
+        end = frames[-1] if len(frames) > 1 else None
+        width, height = (max(64, values[key] // 64 * 64) for key in ("width", "height"))
+        spoken = " ".join(
+            f'{line["speaker"] or "A narrator"} says: "{line["text"]}"' for line in lines
+        )
+        values.update({
+            "prompt": f"{values['prompt']}. {spoken}".strip(),
+            "half_width": width // 2,
+            "half_height": height // 2,
+            # The name records that the clip speaks, so the voice track is not doubled.
+            "prefix": "pdy/ltxtalk" if spoken else "pdy/ltx",
+            "ltx_model": settings.ltx_model,
+            "ltx_text_encoder": settings.ltx_text_encoder,
+            "ltx_video_vae": settings.ltx_video_vae,
+            "ltx_audio_vae": settings.ltx_audio_vae,
+            "ltx_upscaler": settings.ltx_upscaler,
+        })
+
+        def pin_frames(client, workflow):
+            ltx.add_frames(
+                workflow, start and client.upload_image(start),
+                end and client.upload_image(end), width, height,
+            )
+
+        run_comfy(job, "video_ltx", values, None, "video", "shot", context, adjust=pin_frames)
+        return
+
+    values.update({
+        "video_model": settings.comfyui_video_model,
+        "text_encoder": settings.comfyui_video_text_encoder,
+        "vae": settings.comfyui_video_vae,
+    })
     workflow = "video_from_image" if start else "video"
     run_comfy(job, workflow, values, start, "video", "shot", context)
 
@@ -230,6 +275,7 @@ def upscale_video(job: dict, context) -> None:
     values = {
         "upscale_model": settings.comfyui_upscale_model,
         "width": job["params"].get("width") or 1920,
+        "prefix": "pdy/sharp_ltxtalk" if "ltxtalk" in video["name"] else "pdy/sharp",
     }
     run_comfy(
         job, "video_upscale", values, media_store.absolute_path(video["path"]),

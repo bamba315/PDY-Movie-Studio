@@ -256,3 +256,4 @@ textarea[rows="26"] { padding: 18px 22px; }
   .heads { width: 44px; }
   .head { font-size: 0; padding: 0 14px; }
 }
+.idea select { width: auto; max-width: 100%; }

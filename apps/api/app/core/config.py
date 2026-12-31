@@ -44,6 +44,13 @@ class Settings(BaseSettings):
     comfyui_reference_vae: str = "flux2-vae.safetensors"
     comfyui_upscale_model: str = "RealESRGAN_x2plus.pth"
 
+    # LTX-2.5: video with synchronised sound.
+    ltx_model: str = "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"
+    ltx_text_encoder: str = "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors"
+    ltx_video_vae: str = "ltx-2.5-video-vae-bf16.safetensors"
+    ltx_audio_vae: str = "ltx-2.5-audio-vae-bf16.safetensors"
+    ltx_upscaler: str = "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
+
     # Story writing: a language model served by Ollama.
     ollama_base_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "gemma4:12b"

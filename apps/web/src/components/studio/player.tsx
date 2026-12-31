@@ -21,7 +21,7 @@ function useFollow(position: number, playing: boolean) {
 
 function Video({ src, position, playing }: { src: string; position: number; playing: boolean }) {
   const ref = useFollow(position, playing);
-  return <video ref={ref} src={src} muted playsInline preload="auto" />;
+  return <video ref={ref} src={src} playsInline preload="auto" />;
 }
 
 function Sound({ src, position, playing, volume }: { src: string; position: number; playing: boolean; volume: number }) {
@@ -38,7 +38,11 @@ export function Player({ cut, time, playing, seek, setPlaying }: {
   const { data } = useStudio();
   const clip = clipAt(cut, time);
   const index = clip ? cut.clips.indexOf(clip) : -1;
-  const audible = cut.sounds.filter((s) => s.media && time >= s.start && time < s.start + s.seconds);
+  // A clip that speaks its own line replaces the separate voice track.
+  const talks = clip?.video?.name.includes("ltxtalk");
+  const audible = cut.sounds.filter((s) =>
+    s.media && time >= s.start && time < s.start + s.seconds &&
+    !(talks && s.track === "dialogue" && s.start >= clip!.start && s.start < clip!.start + clip!.seconds));
 
   return (
     <section className="player" aria-label="Preview">

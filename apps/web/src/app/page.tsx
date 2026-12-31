@@ -62,9 +62,10 @@ export default function Dashboard() {
         {error && <div className="message error-message">{error}</div>}
 
         <Idea
-          onStart={(prompt, minutes) => run(async () => {
+          onStart={(prompt, minutes, look) => run(async () => {
             const project = await send<Project>("/projects", "POST", {
               title: prompt.length > 60 ? `${prompt.slice(0, 57)}...` : prompt,
+              ...look,
             });
             await send(`/projects/${project.id}/jobs`, "POST", {
               type: "story", target_id: project.id, params: { prompt, minutes },

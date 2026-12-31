@@ -24,8 +24,9 @@ def create_project(payload: ProjectCreate):
         connection.execute(
             """
             INSERT INTO projects
-            (id, title, description, genre, status, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 'draft', ?, ?)
+            (id, title, description, genre, status, created_at, updated_at,
+             visual_style, video_engine)
+            VALUES (?, ?, ?, ?, 'draft', ?, ?, ?, ?)
             """,
             (
                 project_id,
@@ -34,6 +35,8 @@ def create_project(payload: ProjectCreate):
                 payload.genre.strip(),
                 now,
                 now,
+                payload.visual_style,
+                payload.video_engine,
             ),
         )
 

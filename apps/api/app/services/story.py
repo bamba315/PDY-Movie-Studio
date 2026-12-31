@@ -83,6 +83,7 @@ class ShotIdea(BaseModel):
 
 class Scene(BaseModel):
     music: str = Field(description="style and instruments of the underscore")
+    ambience: str = Field(default="", description="continuous background sound of the place")
     shots: list[ShotIdea] = Field(min_length=1, max_length=16)
 
 
@@ -251,7 +252,8 @@ def save(project_id: str, draft: dict) -> None:
             )
 
         script = [bible["title"].upper(), "", bible["logline"]]
-        style = bible["visual_style"][:500]
+        # A look chosen for the production wins over the writer's suggestion.
+        style = "" if project["visual_style"] else bible["visual_style"][:500]
         for number, (idea, scene) in enumerate(zip(draft["outline"], draft["scenes"]), 1):
             scene_id = insert(
                 connection, "scenes", project_id=project_id, scene_number=number,
@@ -263,7 +265,7 @@ def save(project_id: str, draft: dict) -> None:
             first_shot = None
             for shot_number, shot in enumerate(scene["shots"], 1):
                 title = shot["title"][:160] or f"Shot {shot_number}"
-                visual = f"{shot['visual_prompt']}, {style}"[:10000]
+                visual = ", ".join(filter(None, (shot["visual_prompt"], style)))[:10000]
                 shot_id = insert(
                     connection, "shots", scene_id=scene_id, shot_number=shot_number, title=title,
                     description=shot["action"][:5000], camera_angle=shot["camera"][:300],
@@ -289,6 +291,13 @@ def save(project_id: str, draft: dict) -> None:
                         connection, "audio_cues", kind="sfx", text=shot["sound_effect"].strip()[:2000],
                         seconds=shot["seconds"], volume=0.8, **cue,
                     )
+            if scene.get("ambience", "").strip() and first_shot:
+                length = sum(s["seconds"] for s in scene["shots"])
+                insert(
+                    connection, "audio_cues", project_id=project_id, shot_id=first_shot, kind="sfx",
+                    text=f"Ambience: {scene['ambience'].strip()}"[:2000],
+                    seconds=min(max(length, 1), 60), volume=0.3, **stamps,
+                )
             if scene["music"].strip():
                 length = sum(s["seconds"] for s in scene["shots"])
                 insert(

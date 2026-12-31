@@ -4,6 +4,7 @@ export const API_PREFIX = "/api/v1";
 export type Project = {
   id: string; title: string; description: string; genre: string;
   status: string; created_at: string; updated_at: string;
+  visual_style: string; video_engine: string;
 };
 export type Scene = {
   id: string; scene_number: number; title: string; location: string;

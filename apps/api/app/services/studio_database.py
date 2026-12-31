@@ -74,3 +74,11 @@ def initialize_studio_database() -> None:
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(characters)")}
         if "voice" not in columns:
             connection.execute("ALTER TABLE characters ADD COLUMN voice TEXT NOT NULL DEFAULT ''")
+
+        # Databases created before productions had a look and a video engine.
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(projects)")}
+        for name, default in (("visual_style", ""), ("video_engine", "wan")):
+            if name not in columns:
+                connection.execute(
+                    f"ALTER TABLE projects ADD COLUMN {name} TEXT NOT NULL DEFAULT '{default}'"
+                )

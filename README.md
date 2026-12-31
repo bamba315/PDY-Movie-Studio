@@ -57,6 +57,23 @@ A storyboard image uses the reference pictures of up to three characters named
 in the shot, so generate or upload character references first. Set
 `CHARACTER_REFERENCES=false` to turn this off.
 
+### Video with sound (LTX-2.5)
+
+Choose **Video engine: LTX-2.5** for a production to get dialogue and ambient
+sound generated with the picture. It needs a recent ComfyUI, a large graphics
+card (the maker says 32 GB; compressed builds are reported to run in 16 GB) and:
+
+| Folder | File |
+| --- | --- |
+| `models/diffusion_models` | `ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors` |
+| `models/text_encoders` | `gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors` |
+| `models/vae` | `ltx-2.5-video-vae-bf16.safetensors`, `ltx-2.5-audio-vae-bf16.safetensors` |
+| `models/latent_upscale_models` | `ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors` |
+
+Licence: LTX-2.x Community License, free for organisations under US$10M annual
+revenue. Read it before you distribute films. A shot with two storyboard
+pictures starts on the first and ends on the last.
+
 ### One prompt to a production
 
 Install [Ollama](https://ollama.com), then run `ollama pull gemma4:12b`

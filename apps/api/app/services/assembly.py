@@ -38,7 +38,7 @@ def collect_timeline(connection, project_id: str, allow_missing: bool):
             "SELECT path FROM media WHERE owner_type = 'shot' AND owner_id = ? AND kind = 'audio'",
             (shot["id"],),
         ).fetchall()
-        timeline.append((shot, video["path"], [row["path"] for row in audio]))
+        timeline.append((shot, video["path"], [row["path"] for row in audio], video["name"]))
 
     if missing and not allow_missing:
         shown = ", ".join(missing[:10])
@@ -48,7 +48,7 @@ def collect_timeline(connection, project_id: str, allow_missing: bool):
     return timeline
 
 
-def generated_cues(project_id: str, starts: dict):
+def generated_cues(project_id: str, starts: dict, talking: set = frozenset()):
     """Audio cues placed on the timeline. Cues on skipped shots are left out."""
     placed = []
     with get_connection() as connection:
@@ -58,6 +58,8 @@ def generated_cues(project_id: str, starts: dict):
         for cue in rows:
             if cue["shot_id"] and cue["shot_id"] not in starts:
                 continue
+            if cue["kind"] == "dialogue" and cue["shot_id"] in talking:
+                continue  # the clip already speaks this line
             audio = media_store.latest(connection, "cue", cue["id"], "audio")
             if audio:
                 start = starts.get(cue["shot_id"], 0.0) + cue["start_offset"]
@@ -65,6 +67,18 @@ def generated_cues(project_id: str, starts: dict):
                     (media_store.absolute_path(audio["path"]), start, cue["volume"])
                 )
     return placed
+
+
+def has_sound(path: Path, ffmpeg: str, check_cancelled) -> bool:
+    ffprobe = str(Path(ffmpeg).with_name(Path(ffmpeg).name.replace("ffmpeg", "ffprobe")))
+    with tempfile.TemporaryDirectory() as folder:
+        report = Path(folder) / "streams.txt"
+        run_tool(
+            [ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+             "-of", "csv=p=0", "-o", str(report), str(path)],
+            check_cancelled,
+        )
+        return bool(report.read_text().strip())
 
 
 def media_seconds(path: Path, ffmpeg: str, check_cancelled) -> float:
@@ -141,7 +155,8 @@ def assemble_film(job: dict, context) -> None:
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
         clips, cues, starts, elapsed = [], [], {}, 0.0
-        for index, (shot, video, audio) in enumerate(timeline):
+        talking = set()
+        for index, (shot, video, audio, name) in enumerate(timeline):
             clip = work / f"clip_{index:05d}.mp4"
             filters = (
                 f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
@@ -160,7 +175,19 @@ def assemble_film(job: dict, context) -> None:
             )
             starts[shot["id"]] = elapsed
             cues += [(media_store.absolute_path(path), elapsed, 1.0) for path in audio]
-            elapsed += media_seconds(clip, settings.ffmpeg_path, context.check_cancelled)
+            length = media_seconds(clip, settings.ffmpeg_path, context.check_cancelled)
+            source = media_store.absolute_path(video)
+            if has_sound(source, settings.ffmpeg_path, context.check_cancelled):
+                sound = work / f"sound_{index:05d}.wav"
+                run_tool(
+                    [settings.ffmpeg_path, "-y", "-i", str(source), "-vn", "-t", f"{length:.3f}",
+                     str(sound)],
+                    context.check_cancelled,
+                )
+                cues.append((sound, elapsed, 1.0))
+            if "ltxtalk" in name:
+                talking.add(shot["id"])
+            elapsed += length
             clips.append(clip)
             context.progress(0.8 * (index + 1) / len(timeline))
 
@@ -175,7 +202,7 @@ def assemble_film(job: dict, context) -> None:
         )
 
         cues += [(media_store.absolute_path(row["path"]), 0.0, 1.0) for row in music]
-        cues += generated_cues(job["project_id"], starts)
+        cues += generated_cues(job["project_id"], starts, talking)
         # A sound placed after the last frame would never be heard.
         cues = [cue for cue in cues if cue[1] < elapsed]
         output = silent

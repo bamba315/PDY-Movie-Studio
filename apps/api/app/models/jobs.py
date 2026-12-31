@@ -64,3 +64,5 @@ class ProjectUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=5000)
     genre: str | None = Field(default=None, max_length=80)
     status: Literal["draft", "in_production", "completed", "archived"] | None = None
+    visual_style: Literal["", "3d", "anime", "painted", "realistic"] | None = None
+    video_engine: Literal["wan", "ltx"] | None = None

@@ -75,7 +75,11 @@ export function Audio() {
       {!data.voicesLoading && !data.voices.length && (
         <p className="section-description">Speech is not set up on the backend, so dialogue cannot be generated yet. See the README.</p>
       )}
-      <BatchButton type="cue_audio" label="Generate all missing or outdated audio" />
+      <BatchButton type="cue_audio" label="Generate all missing or outdated audio" />{" "}
+      <button
+        className="refresh-button"
+        onClick={() => void act(() => send(`/projects/${data.project.id}/ambience`, "POST"), "Ambience cues added.")}
+      >Add ambience to every scene</button>
       <div className="project-grid">
         {data.cues.map((cue) => (
           <RecordCard

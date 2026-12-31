@@ -96,3 +96,35 @@ def delete_cue(project_id: str, cue_id: str):
         connection.execute("DELETE FROM audio_cues WHERE id = ?", (cue_id,))
         paths = prune_orphans(connection)
     media_store.remove_files(paths)
+
+
+@router.post("/projects/{project_id}/ambience", status_code=status.HTTP_201_CREATED)
+def add_ambience(project_id: str):
+    """Give every scene that has none a background-sound cue on its first shot."""
+    now = utc_now()
+    created = []
+    with get_connection() as connection:
+        require_project(connection, project_id)
+        for scene in connection.execute(
+            "SELECT * FROM scenes WHERE project_id = ? ORDER BY scene_number", (project_id,)
+        ).fetchall():
+            shots = connection.execute(
+                "SELECT id, duration_seconds FROM shots WHERE scene_id = ? ORDER BY shot_number",
+                (scene["id"],),
+            ).fetchall()
+            if not shots or connection.execute(
+                "SELECT 1 FROM audio_cues WHERE shot_id = ? AND text LIKE 'Ambience:%'",
+                (shots[0]["id"],),
+            ).fetchone():
+                continue
+            place = ", ".join(filter(None, (scene["location"], scene["summary"]))) or scene["title"]
+            length = sum(shot["duration_seconds"] or 5 for shot in shots)
+            cue_id = str(uuid4())
+            connection.execute(
+                "INSERT INTO audio_cues (id, project_id, shot_id, kind, text, seconds, volume, "
+                "created_at, updated_at) VALUES (?, ?, ?, 'sfx', ?, ?, 0.3, ?, ?)",
+                (cue_id, project_id, shots[0]["id"],
+                 f"Ambience: background sound of {place}"[:2000], min(length, 60), now, now),
+            )
+            created.append(cue_id)
+    return {"created": created}

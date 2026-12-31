@@ -17,11 +17,22 @@ const SCENE: Field[] = [
   { name: "summary", label: "Summary", type: "textarea", max: 5000 },
   { name: "duration_seconds", label: "Planned seconds", type: "number" },
 ];
+export const STYLES: [string, string][] = [
+  ["3d", "3D animated film"], ["anime", "Anime"], ["painted", "Painted storybook"],
+  ["realistic", "Cinematic realism"], ["", "No preset"],
+];
+export const ENGINES: [string, string][] = [
+  ["wan", "Wan 2.2 (silent, 24 GB card)"], ["ltx", "LTX-2.5 (with sound, bigger card)"],
+];
+
 export const SHOT: Field[] = [
   { name: "shot_number", label: "Shot number", type: "number", required: true },
   { name: "title", label: "Title", required: true, max: 200 },
   { name: "description", label: "Action", type: "textarea", max: 5000 },
-  { name: "camera_angle", label: "Camera", max: 300 },
+  { name: "camera_angle", label: "Camera", max: 300, suggestions: [
+    "Wide establishing shot", "Close-up", "Extreme close-up", "Low angle", "Aerial view",
+    "Slow push in", "Pull back to reveal", "Pan left to right", "Orbit around the subject", "Tracking shot",
+  ] },
   { name: "visual_prompt", label: "Visual prompt", type: "textarea", max: 10000 },
   { name: "duration_seconds", label: "Seconds (generated clips: up to 5)", type: "number" },
 ];
@@ -86,6 +97,8 @@ export function Overview() {
           { name: "genre", label: "Genre", max: 80 },
           { name: "description", label: "Description", type: "textarea", max: 5000 },
           { name: "status", label: "Status", type: "select", options: ["draft", "in_production", "completed", "archived"] },
+          { name: "visual_style", label: "Look", type: "select", options: STYLES },
+          { name: "video_engine", label: "Video engine", type: "select", options: ENGINES },
         ]}
         initial={project}
         submitLabel="Save details"

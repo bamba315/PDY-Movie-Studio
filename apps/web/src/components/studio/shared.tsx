@@ -28,6 +28,8 @@ export type Field = {
   max?: number;
   min?: number;
   step?: number;
+  /** Text the user can pick from or type over. */
+  suggestions?: string[];
   /** Send null when left empty. */
   nullable?: boolean;
 };
@@ -88,7 +90,12 @@ export function RecordForm({ fields, initial = {}, submitLabel, onSubmit, onCanc
                 {f.options?.map(pair).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             ) : (
-              <input {...common} type={f.type ?? "text"} min={f.type === "number" ? (f.min ?? 1) : undefined} step={f.step} maxLength={f.max} />
+              <input {...common} type={f.type ?? "text"} min={f.type === "number" ? (f.min ?? 1) : undefined} step={f.step} maxLength={f.max} list={f.suggestions && `list-${f.name}`} />
+            )}
+            {f.suggestions && (
+              <datalist id={`list-${f.name}`}>
+                {f.suggestions.map((value) => <option key={value} value={value} />)}
+              </datalist>
             )}
           </label>
         );
