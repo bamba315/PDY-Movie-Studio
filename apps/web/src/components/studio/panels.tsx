@@ -17,7 +17,7 @@ const SCENE: Field[] = [
   { name: "summary", label: "Summary", type: "textarea", max: 5000 },
   { name: "duration_seconds", label: "Planned seconds", type: "number" },
 ];
-const SHOT: Field[] = [
+export const SHOT: Field[] = [
   { name: "shot_number", label: "Shot number", type: "number", required: true },
   { name: "title", label: "Title", required: true, max: 200 },
   { name: "description", label: "Action", type: "textarea", max: 5000 },
@@ -67,16 +67,8 @@ export function Overview() {
     ["Audio cues with sound", `${progress.cues.with_audio} / ${progress.cues.total}`],
     ["Planned runtime", `${Math.floor(progress.planned_seconds / 60)}m ${progress.planned_seconds % 60}s`],
   ];
-  const story = data.jobs.find((j) => j.type === "story");
   return (
     <>
-      {story && story.status !== "succeeded" && (
-        <div className={`message ${story.status === "failed" ? "error-message" : ""}`} role="status">
-          {story.status === "failed"
-            ? `The story could not be written: ${story.error} (retry it from Jobs)`
-            : `Writing your production: ${story.status} ${Math.round(story.progress * 100)}%`}
-        </div>
-      )}
       <div className="metrics">
         {metrics.map(([label, value]) => (
           <article className="metric-card" key={label}>
