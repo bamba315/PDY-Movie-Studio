@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { Brand, Engine } from "@/components/studio/chrome";
+import { Idea } from "@/components/studio/idea";
 import { RecordForm } from "@/components/studio/shared";
 import { request, send, type Project } from "@/lib/api";
 
@@ -11,6 +13,7 @@ export default function Dashboard() {
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [error, setError] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const router = useRouter();
 
   const load = useCallback(
     () =>
@@ -57,6 +60,18 @@ export default function Dashboard() {
         </div>
 
         {error && <div className="message error-message">{error}</div>}
+
+        <Idea
+          onStart={(prompt, minutes) => run(async () => {
+            const project = await send<Project>("/projects", "POST", {
+              title: prompt.length > 60 ? `${prompt.slice(0, 57)}...` : prompt,
+            });
+            await send(`/projects/${project.id}/jobs`, "POST", {
+              type: "story", target_id: project.id, params: { prompt, minutes },
+            });
+            router.push(`/studio?id=${project.id}`);
+          })}
+        />
 
         {showForm && (
           <RecordForm

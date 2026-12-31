@@ -38,6 +38,16 @@ class Settings(BaseSettings):
     comfyui_image_text_encoder: str = "qwen_3_4b.safetensors"
     comfyui_image_vae: str = "ae.safetensors"
     image_detail_scale: float = 1.5
+    # Storyboard images of characters who have a reference picture.
+    character_references: bool = True
+    comfyui_reference_model: str = "flux-2-klein-4b-fp8.safetensors"
+    comfyui_reference_vae: str = "flux2-vae.safetensors"
+    comfyui_upscale_model: str = "RealESRGAN_x2plus.pth"
+
+    # Story writing: a language model served by Ollama.
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "gemma4:12b"
+    ollama_timeout_seconds: int = 900
     comfyui_image_checkpoint: str = "sd_xl_base_1.0.safetensors"
     comfyui_video_model: str = "wan2.2_ti2v_5B_fp16.safetensors"
     comfyui_video_text_encoder: str = "umt5_xxl_fp8_e4m3fn_scaled.safetensors"

@@ -10,6 +10,8 @@ JobType = Literal[
     "blender_render",
     "assemble_film",
     "cue_audio",
+    "video_upscale",
+    "story",
 ]
 
 
@@ -24,6 +26,9 @@ class JobParams(BaseModel):
     negative_prompt: str | None = Field(default=None, max_length=5000)
     # Character references only.
     framing: Literal["full_body", "close_up"] | None = None
+    # Story writing
+    prompt: str | None = Field(default=None, min_length=10, max_length=4000)
+    minutes: int | None = Field(default=None, ge=1, le=120)
     # Blender
     source_media_id: str | None = None
     frame_start: int | None = Field(default=None, ge=0, le=1_000_000)
@@ -46,7 +51,8 @@ class BatchCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     type: Literal[
-        "character_reference", "asset_reference", "storyboard_image", "shot_video", "cue_audio"
+        "character_reference", "asset_reference", "storyboard_image", "shot_video", "cue_audio",
+        "video_upscale",
     ]
     params: JobParams = Field(default_factory=JobParams)
 

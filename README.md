@@ -45,6 +45,25 @@ server on a GPU machine. Do not install models on a PC without a suitable GPU.
 | Video text encoder | `models/text_encoders` | `umt5_xxl_fp8_e4m3fn_scaled.safetensors` |
 | Video VAE | `models/vae` | `wan2.2_vae.safetensors` |
 
+For consistent characters and sharper video, also add:
+
+| Use | Folder | File |
+| --- | --- | --- |
+| Character-consistent storyboard images (FLUX.2 klein 4B, Apache 2.0) | `models/diffusion_models` | `flux-2-klein-4b-fp8.safetensors` |
+| Its VAE | `models/vae` | `flux2-vae.safetensors` |
+| Sharpen to 1080p (Real-ESRGAN) | `models/upscale_models` | `RealESRGAN_x2plus.pth` |
+
+A storyboard image uses the reference pictures of up to three characters named
+in the shot, so generate or upload character references first. Set
+`CHARACTER_REFERENCES=false` to turn this off.
+
+### One prompt to a production
+
+Install [Ollama](https://ollama.com), then run `ollama pull gemma4:12b`
+(Apache 2.0). Type a film idea on the home page. The model writes characters,
+locations, scenes, shots, storyboard prompts and dialogue, which you can edit
+before generating anything. Use `OLLAMA_MODEL` to pick another model.
+
 Images use Z-Image Turbo (Apache 2.0). Set `IMAGE_ENGINE=sdxl` to use `models/checkpoints/sd_xl_base_1.0.safetensors` instead.
 
 Check each model's licence before using or distributing its output. Workflows are

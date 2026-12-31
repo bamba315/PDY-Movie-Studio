@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from app.core.config import get_settings
-from app.services import media_store
+from app.services import cast, media_store
 from app.services.comfyui_client import ComfyUIClient, load_workflow
 from app.services.job_errors import JobError
 from app.services.processes import run_tool
@@ -63,8 +63,27 @@ def settle_seed(job: dict) -> int:
     return job["params"]["seed"]
 
 
+def add_references(workflow: dict, filenames: list[str]) -> dict:
+    """Condition the edit model on each uploaded reference picture."""
+    positive, negative = ["4", 0], ["5", 0]
+    for index, filename in enumerate(filenames):
+        load, scale, encode, plus, minus = (str(100 + index * 10 + n) for n in range(5))
+        workflow[load] = {"class_type": "LoadImage", "inputs": {"image": filename}}
+        workflow[scale] = {"class_type": "ImageScaleToTotalPixels", "inputs": {
+            "image": [load, 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 1}}
+        workflow[encode] = {"class_type": "VAEEncode", "inputs": {"pixels": [scale, 0], "vae": ["3", 0]}}
+        for key, source in ((plus, positive), (minus, negative)):
+            workflow[key] = {"class_type": "ReferenceLatent", "inputs": {
+                "conditioning": source, "latent": [encode, 0]}}
+        positive, negative = [plus, 0], [minus, 0]
+    workflow["10"]["inputs"]["positive"] = positive
+    workflow["10"]["inputs"]["negative"] = negative
+    return workflow
+
+
 def run_comfy(job: dict, workflow_name: str, values: dict, start_image: Path | None,
-              kind: str, owner_type: str, context) -> dict:
+              kind: str, owner_type: str, context, references: list[Path] = (),
+              upload_as: str = "start_image") -> dict:
     client = ComfyUIClient()
     try:
         prompt_id = job["engine_ref"]
@@ -73,8 +92,11 @@ def run_comfy(job: dict, workflow_name: str, values: dict, start_image: Path | N
             prompt_id = None
         if not prompt_id:
             if start_image:
-                values["start_image"] = client.upload_image(start_image)
-            prompt_id = client.submit(load_workflow(workflow_name, values))
+                values[upload_as] = client.upload_image(start_image)
+            workflow = load_workflow(workflow_name, values)
+            if references:
+                add_references(workflow, [client.upload_image(path) for path in references])
+            prompt_id = client.submit(workflow)
             context.set_engine_ref(prompt_id)
         context.progress(0.1)
 
@@ -100,8 +122,14 @@ def run_comfy(job: dict, workflow_name: str, values: dict, start_image: Path | N
 
 def generate_image(job: dict, context) -> None:
     owner_type, table = IMAGE_TARGETS[job["type"]]
+    people = []
     with get_connection() as connection:
         row = fetch(connection, f"SELECT * FROM {table} WHERE id = ?", job["target_id"])
+        if job["type"] == "storyboard_image":
+            shot = fetch(connection, "SELECT * FROM shots WHERE id = ?", row["shot_id"])
+            people = cast.shot_cast(
+                connection, shot, row["title"], row["description"], row["visual_prompt"]
+            )
 
     params = job["params"]
     settings = get_settings()
@@ -123,7 +151,23 @@ def generate_image(job: dict, context) -> None:
         "seed": settle_seed(job),
     }
     workflow = "image" if fast else "image_sdxl"
-    record = run_comfy(job, workflow, values, None, "image", owner_type, context)
+    values["prompt"] = join_prompt(values["prompt"], cast.describe(people))
+    pictures = [person for person in people if person["image"]][:cast.MAX_REFERENCES]
+    references = []
+    if pictures and settings.character_references:
+        workflow = "reference_image"
+        references = [media_store.absolute_path(person["image"]) for person in pictures]
+        keep = " ".join(
+            f"{person['name']} is the person in reference image {number}."
+            for number, person in enumerate(pictures, 1)
+        )
+        values.update({
+            "reference_model": settings.comfyui_reference_model,
+            "reference_vae": settings.comfyui_reference_vae,
+            "steps": params.get("steps") or 4,
+            "prompt": f"{values['prompt']}. {keep} Keep each face, skin mark and hairstyle unchanged.",
+        })
+    record = run_comfy(job, workflow, values, None, "image", owner_type, context, references)
 
     if job["type"] == "storyboard_image":
         with get_connection() as connection:
@@ -152,6 +196,7 @@ def generate_video(job: dict, context) -> None:
             if image:
                 start = media_store.absolute_path(image["path"])
                 break
+        people = cast.shot_cast(connection, shot)
 
     params = job["params"]
     seconds = shot["duration_seconds"] or settings.video_max_seconds
@@ -161,7 +206,7 @@ def generate_video(job: dict, context) -> None:
         "vae": settings.comfyui_video_vae,
         "prompt": join_prompt(
             shot["visual_prompt"] or shot["description"] or shot["title"],
-            shot["camera_angle"], params.get("style"),
+            shot["camera_angle"], cast.describe(people), params.get("style"),
         ),
         "negative_prompt": params.get("negative_prompt") or NEGATIVE_PROMPT,
         "width": params.get("width") or 1280,
@@ -173,6 +218,23 @@ def generate_video(job: dict, context) -> None:
     }
     workflow = "video_from_image" if start else "video"
     run_comfy(job, workflow, values, start, "video", "shot", context)
+
+
+def upscale_video(job: dict, context) -> None:
+    """Sharpen a shot's latest video to 1080p."""
+    with get_connection() as connection:
+        video = media_store.latest(connection, "shot", job["target_id"], "video")
+    if video is None:
+        raise JobError("This shot has no video to sharpen")
+    settings = get_settings()
+    values = {
+        "upscale_model": settings.comfyui_upscale_model,
+        "width": job["params"].get("width") or 1920,
+    }
+    run_comfy(
+        job, "video_upscale", values, media_store.absolute_path(video["path"]),
+        "video", "shot", context, upload_as="video",
+    )
 
 
 def render_blender(job: dict, context) -> None:

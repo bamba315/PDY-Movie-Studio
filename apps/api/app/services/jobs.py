@@ -9,9 +9,12 @@ from app.core.config import get_settings
 from app.services.assembly import assemble_film
 from app.services.audio import generate_cue_audio
 from app.services.common import utc_now
-from app.services.generation import generate_image, generate_video, render_blender
+from app.services.generation import (
+    generate_image, generate_video, render_blender, upscale_video,
+)
 from app.services.job_errors import JobCancelled, JobError, RetryableJobError
 from app.services.project_database import get_connection
+from app.services.story import write_story
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +26,8 @@ HANDLERS = {
     "blender_render": render_blender,
     "assemble_film": assemble_film,
     "cue_audio": generate_cue_audio,
+    "video_upscale": upscale_video,
+    "story": write_story,
 }
 
 ACTIVE = ("queued", "running")

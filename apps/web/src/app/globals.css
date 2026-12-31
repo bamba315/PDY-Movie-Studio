@@ -167,3 +167,12 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---- one-prompt box ---- */
+.idea { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--tally); padding: 20px; margin-bottom: 36px; }
+.idea > label { font-stretch: 118%; font-weight: 650; font-size: 18px; }
+.idea textarea { font-size: 15px; }
+.idea .row { margin-top: 4px; }
+.idea .length { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.idea .length input { width: 84px; }
+.idea .hint { margin: 0; }

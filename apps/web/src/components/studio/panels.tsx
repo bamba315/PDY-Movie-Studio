@@ -57,6 +57,7 @@ export function Overview() {
   const { progress, project } = data;
   const base = `/projects/${project.id}`;
   const [allowMissing, setAllowMissing] = useState(false);
+  const [fullHd, setFullHd] = useState(false);
   const metrics = [
     ["Scenes", `${progress.scenes}`],
     ["Shots with video", `${progress.shots.with_video} / ${progress.shots.total}`],
@@ -66,8 +67,16 @@ export function Overview() {
     ["Audio cues with sound", `${progress.cues.with_audio} / ${progress.cues.total}`],
     ["Planned runtime", `${Math.floor(progress.planned_seconds / 60)}m ${progress.planned_seconds % 60}s`],
   ];
+  const story = data.jobs.find((j) => j.type === "story");
   return (
     <>
+      {story && story.status !== "succeeded" && (
+        <div className={`message ${story.status === "failed" ? "error-message" : ""}`} role="status">
+          {story.status === "failed"
+            ? `The story could not be written: ${story.error} (retry it from Jobs)`
+            : `Writing your production: ${story.status} ${Math.round(story.progress * 100)}%`}
+        </div>
+      )}
       <div className="metrics">
         {metrics.map(([label, value]) => (
           <article className="metric-card" key={label}>
@@ -79,6 +88,7 @@ export function Overview() {
 
       <h2>Production details</h2>
       <RecordForm
+        key={project.updated_at}
         fields={[
           { name: "title", label: "Title", required: true, max: 150 },
           { name: "genre", label: "Genre", max: 80 },
@@ -101,7 +111,12 @@ export function Overview() {
         <input type="checkbox" checked={allowMissing} onChange={(e) => setAllowMissing(e.target.checked)} />
         Skip shots that have no video yet
       </label>
-      <GenerateButton type="assemble_film" targetId={project.id} label="Assemble film" params={{ allow_missing: allowMissing }} />
+      <label className="check">
+        <input type="checkbox" checked={fullHd} onChange={(e) => setFullHd(e.target.checked)} />
+        Export in 1080p
+      </label>
+      <GenerateButton type="assemble_film" targetId={project.id} label="Assemble film"
+        params={{ allow_missing: allowMissing, ...(fullHd && { width: 1920, height: 1080 }) }} />
       <MediaList ownerType="project" ownerId={project.id} accept={AUDIO} uploadLabel="Add music or ambience" />
     </>
   );
@@ -129,7 +144,8 @@ export function Scenes() {
   const base = `/projects/${data.project.id}`;
   return (
     <>
-      <BatchButton type="shot_video" label="Generate all missing shot videos" />
+      <BatchButton type="shot_video" label="Generate all missing shot videos" />{" "}
+      <BatchButton type="video_upscale" label="Sharpen all videos to 1080p" />
       {data.scenes.map((scene) => {
         const shots = data.shots.filter((s) => s.scene_id === scene.id);
         const path = `${base}/scenes/${scene.id}`;
@@ -150,6 +166,9 @@ export function Scenes() {
                   fields={SHOT} record={shot} path={`${path}/shots/${shot.id}`}
                 >
                   <GenerateButton type="shot_video" targetId={shot.id} label="Generate video" />
+                  {data.media.some((m) => m.owner_id === shot.id && m.kind === "video") && (
+                    <GenerateButton type="video_upscale" targetId={shot.id} label="Sharpen to 1080p" />
+                  )}
                   <MediaList ownerType="shot" ownerId={shot.id} accept={`.mp4,.webm,.mov,.mkv,.blend,${AUDIO}`} uploadLabel="Add video, audio or .blend" />
                   {data.media.filter((m) => m.owner_id === shot.id && m.kind === "model").map((m) => (
                     <GenerateButton key={m.id} type="blender_render" targetId={shot.id} label={`Render ${m.name}`} params={{ source_media_id: m.id }} />
@@ -286,7 +305,7 @@ export function Jobs() {
       <tbody>
         {data.jobs.map((job) => (
           <tr key={job.id}>
-            <td>{job.type === "cue_audio" ? "audio" : job.type.replaceAll("_", " ")}</td>
+            <td>{job.type === "cue_audio" ? "audio" : job.type === "video_upscale" ? "sharpen video" : job.type.replaceAll("_", " ")}</td>
             <td>{names.get(job.target_id) ?? "—"}</td>
             <td>{job.status}{job.status === "running" && ` ${Math.round(job.progress * 100)}%`}</td>
             <td className="job-error">{job.error}</td>

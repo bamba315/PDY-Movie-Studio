@@ -16,6 +16,8 @@ OWNER_OF = {
     "blender_render": ("shot", "video"),
     "assemble_film": ("project", "video"),
     "cue_audio": ("cue", "audio"),
+    "video_upscale": ("shot", "video"),
+    "story": ("project", "video"),
 }
 
 CANDIDATES = {
@@ -29,6 +31,10 @@ CANDIDATES = {
         "WHERE scenes.project_id = ? ORDER BY scenes.scene_number, shots.shot_number"
     ),
     "cue_audio": "SELECT id FROM audio_cues WHERE project_id = ? ORDER BY created_at",
+    "video_upscale": (
+        "SELECT shots.id FROM shots JOIN scenes ON scenes.id = shots.scene_id "
+        "WHERE scenes.project_id = ? ORDER BY scenes.scene_number, shots.shot_number"
+    ),
 }
 
 
@@ -83,6 +89,19 @@ def create_job(project_id: str, payload: JobCreate):
             raise HTTPException(status_code=404, detail="Target not found in this project")
         if payload.type == "shot_video" and (problem := too_long(connection, payload.target_id)):
             raise HTTPException(status_code=422, detail=problem)
+        if payload.type == "video_upscale" and not media_store.latest(
+            connection, "shot", payload.target_id, "video"
+        ):
+            raise HTTPException(status_code=422, detail="This shot has no video to sharpen")
+        if payload.type == "story":
+            if not params.get("prompt"):
+                raise HTTPException(status_code=422, detail="Describe the film you want")
+            if connection.execute(
+                "SELECT 1 FROM scenes WHERE project_id = ?", (project_id,)
+            ).fetchone():
+                raise HTTPException(
+                    status_code=409, detail="This production already has scenes. Start a new one."
+                )
         if payload.type == "blender_render":
             source = connection.execute(
                 "SELECT 1 FROM media WHERE id = ? AND project_id = ? AND kind = 'model'",
@@ -109,7 +128,12 @@ def create_batch(project_id: str, payload: BatchCreate):
             outdated = payload.type == "cue_audio" and connection.execute(
                 "SELECT 1 FROM audio_cues WHERE id = ? AND status = 'outdated'", (row["id"],)
             ).fetchone()
-            if media_store.latest(connection, owner_type, row["id"], kind) and not outdated:
+            existing = media_store.latest(connection, owner_type, row["id"], kind)
+            if payload.type == "video_upscale":
+                # Only videos that have not been sharpened yet.
+                if existing is None or existing["name"].startswith("sharp"):
+                    continue
+            elif existing and not outdated:
                 continue
             if payload.type == "shot_video" and (problem := too_long(connection, row["id"])):
                 skipped.append({"target_id": row["id"], "reason": problem})

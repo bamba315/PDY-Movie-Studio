@@ -14,6 +14,8 @@ type Tab = (typeof TABS)[number];
 
 export default function Workspace({ projectId }: { projectId: string }) {
   const [data, setData] = useState<Omit<Studio, "voices" | "voicesLoading"> | null>(null);
+  // Remounts the editor when the story writer delivers a new screenplay.
+  const [scriptVersion, setScriptVersion] = useState(0);
   const [voices, setVoices] = useState<string[] | null>(null);
   const [screenplay, setScreenplay] = useState("");
   const [tab, setTab] = useState<Tab>("Overview");
@@ -35,6 +37,17 @@ export default function Workspace({ projectId }: { projectId: string }) {
       })
       .catch(report);
   }, [projectId]);
+
+  const written = data?.jobs.some((j) => j.type === "story" && j.status === "succeeded");
+  useEffect(() => {
+    if (!written) return;
+    request<{ content: string }>(`/projects/${projectId}/screenplay`)
+      .then((script) => {
+        setScreenplay(script.content);
+        setScriptVersion((version) => version + 1);
+      })
+      .catch(report);
+  }, [written, projectId]);
 
   useEffect(() => {
     request<string[]>("/voices").then(setVoices).catch(() => setVoices([]));
@@ -112,7 +125,7 @@ export default function Workspace({ projectId }: { projectId: string }) {
               </>
             )}
             {/* Kept mounted so unsaved screenplay text survives switching tabs. */}
-            <div hidden={tab !== "Screenplay"}><Screenplay initial={screenplay} /></div>
+            <div hidden={tab !== "Screenplay"}><Screenplay key={scriptVersion} initial={screenplay} /></div>
             {tab === "Scenes and shots" && <Scenes />}
             {tab === "Characters" && <Characters />}
             {tab === "Assets" && <Assets />}
