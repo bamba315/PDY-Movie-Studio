@@ -9,6 +9,7 @@ winget.exe install --id Python.Python.3.14 --exact --silent --accept-package-agr
 winget.exe install --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements
 winget.exe install --id Python.Python.3.10 --exact --silent --accept-package-agreements --accept-source-agreements
 winget.exe install --id Python.Python.3.11 --exact --silent --accept-package-agreements --accept-source-agreements
+winget.exe install --id Oven-sh.Bun --exact --silent --accept-package-agreements --accept-source-agreements
 
 $python = Get-Command python.exe -ErrorAction SilentlyContinue
 if (-not $python) {
@@ -66,5 +67,9 @@ Pop-Location
 & $voicePython -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
 & $voicePython -m pip install -r "$app\OpenVoice\requirements.txt"
 & $voicePython -m pip install -e "$app\OpenVoice"
+Push-Location "$app\OpenCut\apps\web"
+bun.exe install
+bun.exe run build
+Pop-Location
 
 Write-Host "PDY Movie Studio dependencies installed."

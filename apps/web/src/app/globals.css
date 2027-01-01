@@ -138,6 +138,7 @@ button, a { font: inherit; }
 #portrait video { display: block; width: 100%; max-width: 760px; margin-top: 18px; }
 #identity video { display: block; width: 100%; max-width: 760px; margin-top: 18px; }
 #voice audio { display: block; width: 100%; max-width: 760px; margin-top: 18px; }
+#editor .primary-button { display: inline-block; margin-top: 14px; text-decoration: none; }
 .workflow-card { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 17px; min-height: 155px; }
 .workflow-number { color: #b5a0ff; font-size: 11px; letter-spacing: 1px; }
 .workflow-card h3 { font-size: 13px; margin: 17px 0 7px; }

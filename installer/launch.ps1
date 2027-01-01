@@ -28,6 +28,7 @@ $web = "$app\web"
 $env:PORT = "3000"
 $env:HOSTNAME = "127.0.0.1"
 Start-Process -FilePath "node.exe" -ArgumentList "server.js" -WorkingDirectory $web -WindowStyle Hidden
+Start-Process -FilePath "bun.exe" -ArgumentList "run preview -- --host 127.0.0.1 --port 5173" -WorkingDirectory "$app\OpenCut\apps\web" -WindowStyle Hidden
 
 Start-Sleep -Seconds 4
 Start-Process "http://127.0.0.1:3000"

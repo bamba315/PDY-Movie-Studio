@@ -19,6 +19,7 @@ Source: "..\third_party\MuseTalk\*"; DestDir: "{app}\MuseTalk"; Flags: recursesu
 Source: "..\third_party\LivePortrait\*"; DestDir: "{app}\LivePortrait"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\FaceFusion\*"; DestDir: "{app}\FaceFusion"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\OpenVoice\*"; DestDir: "{app}\OpenVoice"; Flags: recursesubdirs ignoreversion
+Source: "..\third_party\OpenCut\*"; DestDir: "{app}\OpenCut"; Flags: recursesubdirs ignoreversion
 Source: "bootstrap.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "launch.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "requirements-windows.txt"; DestDir: "{app}"; Flags: ignoreversion

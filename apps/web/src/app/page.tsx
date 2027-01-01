@@ -602,6 +602,13 @@ export default function Dashboard() {
             )}
           </section>
 
+          <section className="section" id="editor">
+            <div className="eyebrow">OPENCUT TIMELINE</div>
+            <h2>Edit and export the movie</h2>
+            <p className="section-description">OpenCut provides a local timeline for arranging generated clips, trimming, transitions, music, captions, and final export. Import generated MP4 files from the app.</p>
+            <a className="primary-button" href="http://127.0.0.1:5173/editor" target="_blank" rel="noreferrer">Open OpenCut editor</a>
+          </section>
+
           {error && <div className="message error-message">{error}</div>}
           {notice && <div className="message success-message">{notice}</div>}
 
