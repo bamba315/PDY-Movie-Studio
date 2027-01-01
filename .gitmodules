@@ -4,3 +4,51 @@
 [submodule "third_party/Wan2.2"]
 	path = third_party/Wan2.2
 	url = https://github.com/Wan-Video/Wan2.2.git
+[submodule "third_party/MuseTalk"]
+	path = third_party/MuseTalk
+	url = https://github.com/TMElyralab/MuseTalk.git
+	branch = main
+[submodule "third_party/LivePortrait"]
+	path = third_party/LivePortrait
+	url = https://github.com/KlingAIResearch/LivePortrait.git
+	branch = main
+[submodule "third_party/OpenVoice"]
+	path = third_party/OpenVoice
+	url = https://github.com/myshell-ai/OpenVoice.git
+	branch = main
+[submodule "third_party/FaceFusion"]
+	path = third_party/FaceFusion
+	url = https://github.com/facefusion/facefusion.git
+	branch = master
+[submodule "third_party/OpenCut"]
+	path = third_party/OpenCut
+	url = https://github.com/OpenCut-app/editor.git
+	branch = main
+[submodule "third_party/AudioCraft"]
+	path = third_party/AudioCraft
+	url = https://github.com/facebookresearch/audiocraft.git
+	branch = main
+[submodule "third_party/BeatThis"]
+	path = third_party/BeatThis
+	url = https://github.com/CPJKU/beat_this.git
+	branch = main
+[submodule "third_party/InstantID"]
+	path = third_party/InstantID
+	url = https://github.com/instantX-research/InstantID.git
+	branch = main
+[submodule "third_party/RVC"]
+	path = third_party/RVC
+	url = https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI.git
+	branch = main
+[submodule "third_party/GPT-SoVITS"]
+	path = third_party/GPT-SoVITS
+	url = https://github.com/RVC-Boss/GPT-SoVITS.git
+	branch = main
+[submodule "third_party/Huey"]
+	path = third_party/Huey
+	url = https://github.com/coleifer/huey.git
+	branch = master
+[submodule "third_party/PySceneDetect"]
+	path = third_party/PySceneDetect
+	url = https://github.com/Breakthrough/PySceneDetect.git
+	branch = main
