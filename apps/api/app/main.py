@@ -91,3 +91,7 @@ app.include_router(lipsync_router, prefix=settings.api_prefix)
 from app.api.routes.portrait import router as portrait_router
 
 app.include_router(portrait_router, prefix=settings.api_prefix)
+
+from app.api.routes.identity import router as identity_router
+
+app.include_router(identity_router, prefix=settings.api_prefix)

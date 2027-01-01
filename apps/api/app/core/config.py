@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     muse_source_dir: str = ""
     portrait_python_exe: str = ""
     portrait_source_dir: str = ""
+    face_python_exe: str = ""
+    face_source_dir: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

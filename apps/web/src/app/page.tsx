@@ -65,6 +65,10 @@ export default function Dashboard() {
   const [portraitDriving, setPortraitDriving] = useState<File | null>(null);
   const [portraitOutput, setPortraitOutput] = useState("");
   const [portraitLoading, setPortraitLoading] = useState(false);
+  const [identityReference, setIdentityReference] = useState<File | null>(null);
+  const [identityTarget, setIdentityTarget] = useState<File | null>(null);
+  const [identityOutput, setIdentityOutput] = useState("");
+  const [identityLoading, setIdentityLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -264,6 +268,36 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Portrait animation failed.");
     } finally {
       setPortraitLoading(false);
+    }
+  };
+
+  const generateIdentity = async () => {
+    if (!identityReference || !identityTarget) {
+      setError("Choose a character reference face and target video.");
+      return;
+    }
+    setIdentityLoading(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("reference", identityReference);
+    form.append("target", identityTarget);
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/identity/generate`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Identity consistency failed.");
+      }
+      const data = await response.json();
+      setIdentityOutput(data.job_id);
+      setNotice("Character identity applied.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Identity consistency failed.");
+    } finally {
+      setIdentityLoading(false);
     }
   };
 
@@ -495,6 +529,24 @@ export default function Dashboard() {
             </div>
             {portraitOutput && (
               <video controls src={`${API}${API_PREFIX}/portrait/file/${portraitOutput}`} />
+            )}
+          </section>
+
+          <section className="section" id="identity">
+            <div className="eyebrow">CHARACTER IDENTITY</div>
+            <h2>Keep a character face consistent</h2>
+            <p className="section-description">Upload a clear reference face and a generated target video. FaceFusion applies the reference identity to the target clip.</p>
+            <div className="video-form">
+              <label htmlFor="identity-reference">Reference face</label>
+              <input id="identity-reference" type="file" accept="image/*" onChange={(event) => setIdentityReference(event.target.files?.[0] || null)} />
+              <label htmlFor="identity-target">Target video</label>
+              <input id="identity-target" type="file" accept="video/mp4" onChange={(event) => setIdentityTarget(event.target.files?.[0] || null)} />
+              <button className="primary-button" disabled={identityLoading} onClick={() => void generateIdentity()}>
+                {identityLoading ? "Applying identity..." : "Apply character identity"}
+              </button>
+            </div>
+            {identityOutput && (
+              <video controls src={`${API}${API_PREFIX}/identity/file/${identityOutput}`} />
             )}
           </section>
 

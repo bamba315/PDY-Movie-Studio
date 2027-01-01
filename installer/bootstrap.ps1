@@ -8,6 +8,7 @@ if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
 winget.exe install --id Python.Python.3.14 --exact --silent --accept-package-agreements --accept-source-agreements
 winget.exe install --id OpenJS.NodeJS.LTS --exact --silent --accept-package-agreements --accept-source-agreements
 winget.exe install --id Python.Python.3.10 --exact --silent --accept-package-agreements --accept-source-agreements
+winget.exe install --id Python.Python.3.11 --exact --silent --accept-package-agreements --accept-source-agreements
 
 $python = Get-Command python.exe -ErrorAction SilentlyContinue
 if (-not $python) {
@@ -37,10 +38,14 @@ if (-not $basePython) {
 }
 $museVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-musetalk"
 $portraitVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-liveportrait"
+$faceVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion"
 & $basePython -m venv $museVenv
 & $basePython -m venv $portraitVenv
+$faceBase = & py.exe -3.11 -c "import sys; print(sys.executable)" 2>$null
+& $faceBase -m venv $faceVenv
 $musePython = "$museVenv\Scripts\python.exe"
 $portraitPython = "$portraitVenv\Scripts\python.exe"
+$facePython = "$faceVenv\Scripts\python.exe"
 & $musePython -m pip install --upgrade pip
 & $musePython -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 & $musePython -m pip install -r "$app\MuseTalk\requirements.txt"
@@ -49,5 +54,10 @@ $portraitPython = "$portraitVenv\Scripts\python.exe"
 & $portraitPython -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 & $portraitPython -m pip install -r "$app\LivePortrait\requirements.txt"
 & $portraitPython -m pip install "huggingface_hub[hf_xet]"
+& $facePython -m pip install --upgrade pip
+& $facePython -m pip install -r "$app\FaceFusion\requirements.txt"
+Push-Location "$app\FaceFusion"
+& $facePython facefusion.py install onnxruntime-gpu
+Pop-Location
 
 Write-Host "PDY Movie Studio dependencies installed."

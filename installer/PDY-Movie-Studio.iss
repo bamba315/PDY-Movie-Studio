@@ -17,6 +17,7 @@ Source: "..\third_party\Wan2.2\*"; DestDir: "{app}\Wan2.2"; Flags: recursesubdir
 Source: "..\third_party\BeatThis\*"; DestDir: "{app}\BeatThis"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\MuseTalk\*"; DestDir: "{app}\MuseTalk"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\LivePortrait\*"; DestDir: "{app}\LivePortrait"; Flags: recursesubdirs ignoreversion
+Source: "..\third_party\FaceFusion\*"; DestDir: "{app}\FaceFusion"; Flags: recursesubdirs ignoreversion
 Source: "bootstrap.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "launch.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "requirements-windows.txt"; DestDir: "{app}"; Flags: ignoreversion
