@@ -57,3 +57,4 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+apps/api/pdy-api.spec
