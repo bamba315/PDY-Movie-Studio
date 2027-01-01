@@ -48,7 +48,63 @@ def _run_download(python_exe: str, checkpoint_dir: Path) -> str:
     return ""
 
 
-def _worker(job_id: str, prompt: str, size: str) -> None:
+def _mux_music(
+    output_file: Path,
+    music_file: Path,
+    start_seconds: float,
+    python_exe: str,
+) -> None:
+    ffmpeg_result = subprocess.run(
+        [
+            python_exe,
+            "-c",
+            "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if ffmpeg_result.returncode != 0:
+        raise RuntimeError(ffmpeg_result.stderr.strip() or "FFmpeg lookup failed.")
+    ffmpeg_exe = ffmpeg_result.stdout.strip()
+    mux_file = output_file.with_suffix(".mux.mp4")
+    command = [
+        ffmpeg_exe,
+        "-y",
+        "-stream_loop",
+        "-1",
+        "-ss",
+        str(start_seconds),
+        "-i",
+        str(music_file),
+        "-i",
+        str(output_file),
+        "-t",
+        "5",
+        "-map",
+        "1:v",
+        "-map",
+        "0:a",
+        "-c:v",
+        "copy",
+        "-c:a",
+        "aac",
+        "-shortest",
+        str(mux_file),
+    ]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr.strip() or result.stdout.strip())
+    mux_file.replace(output_file)
+
+
+def _worker(
+    job_id: str,
+    prompt: str,
+    size: str,
+    music_identifier: str,
+    music_file_name: str,
+    music_start_seconds: float,
+) -> None:
     settings = get_settings()
     output_dir = settings.data_dir / "videos"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -100,10 +156,31 @@ def _worker(job_id: str, prompt: str, size: str) -> None:
     if not output_file.exists():
         _update(job_id, status="failed", error="Wan2.2 completed without an MP4.")
         return
+    if music_identifier and music_file_name:
+        music_file = (
+            settings.data_dir
+            / "music"
+            / music_identifier
+            / Path(music_file_name).name
+        )
+        if not music_file.exists():
+            _update(job_id, status="failed", error="Selected music file is missing.")
+            return
+        try:
+            _mux_music(output_file, music_file, music_start_seconds, python_exe)
+        except Exception as exc:
+            _update(job_id, status="failed", error=str(exc))
+            return
     _update(job_id, status="completed", output_file=str(output_file))
 
 
-def start_generation(prompt: str, size: str) -> dict:
+def start_generation(
+    prompt: str,
+    size: str,
+    music_identifier: str = "",
+    music_file_name: str = "",
+    music_start_seconds: float = 0,
+) -> dict:
     job_id = uuid.uuid4().hex
     with _lock:
         _jobs[job_id] = {
@@ -114,7 +191,14 @@ def start_generation(prompt: str, size: str) -> dict:
         }
     thread = threading.Thread(
         target=_worker,
-        args=(job_id, prompt, size),
+        args=(
+            job_id,
+            prompt,
+            size,
+            music_identifier,
+            music_file_name,
+            music_start_seconds,
+        ),
         daemon=True,
     )
     thread.start()

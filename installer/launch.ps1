@@ -12,6 +12,7 @@ $env:WAN_PYTHON_EXE = $pythonPath
 $env:WAN_CHECKPOINT_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\Wan2.2-TI2V-5B"
 $env:DIRECTOR_PYTHON_EXE = $pythonPath
 $env:DIRECTOR_MODEL_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\director"
+$env:BEAT_PYTHON_EXE = $pythonPath
 
 Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
 

@@ -28,5 +28,6 @@ if (-not $python) {
 & $pythonPath -m pip install -r "$app\requirements-windows.txt"
 & $pythonPath -m pip install "huggingface_hub[cli]"
 & $pythonPath -m pip install llama-cpp-python
+& $pythonPath -m pip install -e "$app\BeatThis"
 
 Write-Host "PDY Movie Studio dependencies installed."

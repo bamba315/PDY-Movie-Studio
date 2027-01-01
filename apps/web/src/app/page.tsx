@@ -15,10 +15,83 @@ type Project = {
   updated_at: string;
 };
 
+type MusicResult = {
+  identifier: string;
+  title: string;
+  description: string;
+  creator: string;
+  license_url: string;
+};
+
 type ServiceStatus = {
   connected?: boolean;
   message?: string;
   environment?: string;
+};
+
+const searchMusic = async () => {
+  if (!musicQuery.trim()) return;
+  setMusicLoading(true);
+  setError("");
+  try {
+    const response = await fetch(`${API}${API_PREFIX}/music/search`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: musicQuery.trim() }),
+    });
+    if (!response.ok) throw new Error("Music search failed.");
+    const data = await response.json();
+    setMusicResults(data.results || []);
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Music search failed.");
+  } finally {
+    setMusicLoading(false);
+  }
+};
+
+const downloadMusic = async (identifier: string, fileName: string) => {
+  setMusicLoading(true);
+  setError("");
+  try {
+    const response = await fetch(`${API}${API_PREFIX}/music/download`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ identifier, file_name: fileName }),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.detail || "Music download failed.");
+    }
+    const data = await response.json();
+    setMusicSelected({ identifier: data.identifier, file_name: data.file_name });
+    setNotice("Music downloaded. Analyze beats before generating.");
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Music download failed.");
+  } finally {
+    setMusicLoading(false);
+  }
+};
+
+const analyzeMusic = async () => {
+  if (!musicSelected) return;
+  setMusicLoading(true);
+  setError("");
+  try {
+    const response = await fetch(`${API}${API_PREFIX}/music/analyze`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(musicSelected),
+    });
+    if (!response.ok) {
+      const data = await response.json();
+      throw new Error(data.detail || "Beat analysis failed.");
+    }
+    setMusicBeat(await response.json());
+  } catch (err) {
+    setError(err instanceof Error ? err.message : "Beat analysis failed.");
+  } finally {
+    setMusicLoading(false);
+  }
 };
 
 type VideoJob = {
@@ -44,6 +117,11 @@ export default function Dashboard() {
   const [directorRequest, setDirectorRequest] = useState("");
   const [directorPlan, setDirectorPlan] = useState("");
   const [directorPlanning, setDirectorPlanning] = useState(false);
+  const [musicQuery, setMusicQuery] = useState("");
+  const [musicResults, setMusicResults] = useState<MusicResult[]>([]);
+  const [musicSelected, setMusicSelected] = useState<{ identifier: string; file_name: string } | null>(null);
+  const [musicBeat, setMusicBeat] = useState<{ bpm: number; first_downbeat: number } | null>(null);
+  const [musicLoading, setMusicLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -79,7 +157,13 @@ export default function Dashboard() {
       const response = await fetch(`${API}${API_PREFIX}/videos/generate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: videoPrompt.trim(), size: videoSize }),
+        body: JSON.stringify({
+          prompt: videoPrompt.trim(),
+          size: videoSize,
+          music_identifier: musicSelected?.identifier || "",
+          music_file_name: musicSelected?.file_name || "",
+          music_start_seconds: musicBeat?.first_downbeat || 0,
+        }),
       });
       if (!response.ok) throw new Error("Could not start video generation.");
       setVideoJob(await response.json());
@@ -276,6 +360,38 @@ export default function Dashboard() {
             <button className="refresh-button" onClick={() => { void loadProjects(); void checkServices(); }}>
               ↻ Refresh system
             </button>
+          </section>
+
+          <section className="section" id="music">
+            <div className="eyebrow">FREE MUSIC SEARCH</div>
+            <h2>Search licensed music</h2>
+            <p className="section-description">Searches Internet Archive audio with CC/public-domain licenses. Copyrighted tracks are not automatically downloaded.</p>
+            <div className="video-form">
+              <label htmlFor="music-query">Music search</label>
+              <input id="music-query" value={musicQuery} onChange={(event) => setMusicQuery(event.target.value)} />
+              <button className="primary-button" disabled={musicLoading} onClick={() => void searchMusic()}>
+                {musicLoading ? "Searching..." : "Search music"}
+              </button>
+            </div>
+            <div className="music-results">
+              {musicResults.map((item) => (
+                <article className="music-result" key={item.identifier}>
+                  <strong>{item.title || item.identifier}</strong>
+                  <span>{item.creator}</span>
+                  <a href={item.license_url} target="_blank" rel="noreferrer">License</a>
+                  <button onClick={() => void downloadMusic(item.identifier, "")}>Download item</button>
+                </article>
+              ))}
+            </div>
+            {musicSelected && (
+              <div className="video-status">
+                <strong>Selected:</strong> {musicSelected.identifier}/{musicSelected.file_name}
+                <button className="primary-button" disabled={musicLoading} onClick={() => void analyzeMusic()}>
+                  Analyze beats
+                </button>
+                {musicBeat && <p>BPM: {musicBeat.bpm} · First downbeat: {musicBeat.first_downbeat}s</p>}
+              </div>
+            )}
           </section>
 
           {error && <div className="message error-message">{error}</div>}

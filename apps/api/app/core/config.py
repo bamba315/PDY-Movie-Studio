@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     pdy_data_dir: str = ""
     director_python_exe: str = ""
     director_model_dir: str = ""
+    beat_python_exe: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

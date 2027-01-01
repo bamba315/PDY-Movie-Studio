@@ -79,3 +79,7 @@ app.include_router(videos_router, prefix=settings.api_prefix)
 from app.api.routes.director import router as director_router
 
 app.include_router(director_router, prefix=settings.api_prefix)
+
+from app.api.routes.music import router as music_router
+
+app.include_router(music_router, prefix=settings.api_prefix)

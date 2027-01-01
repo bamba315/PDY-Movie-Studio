@@ -10,11 +10,20 @@ router = APIRouter(prefix="/videos", tags=["Video Generation"])
 class GenerateVideoRequest(BaseModel):
     prompt: str = Field(min_length=1, max_length=5000)
     size: str = Field(default="1280*704", pattern=r"^(1280\*704|832\*480)$")
+    music_identifier: str = ""
+    music_file_name: str = ""
+    music_start_seconds: float = Field(default=0, ge=0)
 
 
 @router.post("/generate", status_code=202)
 async def generate_video(payload: GenerateVideoRequest):
-    return start_generation(payload.prompt, payload.size)
+    return start_generation(
+        payload.prompt,
+        payload.size,
+        payload.music_identifier,
+        payload.music_file_name,
+        payload.music_start_seconds,
+    )
 
 
 @router.get("/jobs/{job_id}")
