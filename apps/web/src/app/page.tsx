@@ -69,6 +69,10 @@ export default function Dashboard() {
   const [identityTarget, setIdentityTarget] = useState<File | null>(null);
   const [identityOutput, setIdentityOutput] = useState("");
   const [identityLoading, setIdentityLoading] = useState(false);
+  const [voiceText, setVoiceText] = useState("");
+  const [voiceReference, setVoiceReference] = useState<File | null>(null);
+  const [voiceOutput, setVoiceOutput] = useState("");
+  const [voiceLoading, setVoiceLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -298,6 +302,36 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Identity consistency failed.");
     } finally {
       setIdentityLoading(false);
+    }
+  };
+
+  const generateVoice = async () => {
+    if (!voiceText.trim() || !voiceReference) {
+      setError("Enter dialogue and choose a reference voice.");
+      return;
+    }
+    setVoiceLoading(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("text", voiceText.trim());
+    form.append("reference", voiceReference);
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/voice/generate`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Voice generation failed.");
+      }
+      const data = await response.json();
+      setVoiceOutput(data.job_id);
+      setNotice("Voice dialogue generated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Voice generation failed.");
+    } finally {
+      setVoiceLoading(false);
     }
   };
 
@@ -547,6 +581,24 @@ export default function Dashboard() {
             </div>
             {identityOutput && (
               <video controls src={`${API}${API_PREFIX}/identity/file/${identityOutput}`} />
+            )}
+          </section>
+
+          <section className="section" id="voice">
+            <div className="eyebrow">OPENVOICE DIALOGUE</div>
+            <h2>Generate cloned character dialogue</h2>
+            <p className="section-description">Upload a short clear reference voice and enter dialogue. OpenVoice clones the tone and speaks the text in English.</p>
+            <div className="video-form">
+              <label htmlFor="voice-text">Dialogue</label>
+              <textarea id="voice-text" value={voiceText} onChange={(event) => setVoiceText(event.target.value)} maxLength={5000} />
+              <label htmlFor="voice-reference">Reference voice</label>
+              <input id="voice-reference" type="file" accept="audio/*" onChange={(event) => setVoiceReference(event.target.files?.[0] || null)} />
+              <button className="primary-button" disabled={voiceLoading} onClick={() => void generateVoice()}>
+                {voiceLoading ? "Generating voice..." : "Generate dialogue"}
+              </button>
+            </div>
+            {voiceOutput && (
+              <audio controls src={`${API}${API_PREFIX}/voice/file/${voiceOutput}`} />
             )}
           </section>
 

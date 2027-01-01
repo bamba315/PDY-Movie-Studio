@@ -95,3 +95,7 @@ app.include_router(portrait_router, prefix=settings.api_prefix)
 from app.api.routes.identity import router as identity_router
 
 app.include_router(identity_router, prefix=settings.api_prefix)
+
+from app.api.routes.voice import router as voice_router
+
+app.include_router(voice_router, prefix=settings.api_prefix)

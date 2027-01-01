@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     portrait_source_dir: str = ""
     face_python_exe: str = ""
     face_source_dir: str = ""
+    voice_python_exe: str = ""
+    voice_source_dir: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

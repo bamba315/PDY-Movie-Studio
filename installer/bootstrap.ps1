@@ -39,13 +39,16 @@ if (-not $basePython) {
 $museVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-musetalk"
 $portraitVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-liveportrait"
 $faceVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion"
+$voiceVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-openvoice"
 & $basePython -m venv $museVenv
 & $basePython -m venv $portraitVenv
+& $basePython -m venv $voiceVenv
 $faceBase = & py.exe -3.11 -c "import sys; print(sys.executable)" 2>$null
 & $faceBase -m venv $faceVenv
 $musePython = "$museVenv\Scripts\python.exe"
 $portraitPython = "$portraitVenv\Scripts\python.exe"
 $facePython = "$faceVenv\Scripts\python.exe"
+$voicePython = "$voiceVenv\Scripts\python.exe"
 & $musePython -m pip install --upgrade pip
 & $musePython -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
 & $musePython -m pip install -r "$app\MuseTalk\requirements.txt"
@@ -59,5 +62,9 @@ $facePython = "$faceVenv\Scripts\python.exe"
 Push-Location "$app\FaceFusion"
 & $facePython facefusion.py install onnxruntime-gpu
 Pop-Location
+& $voicePython -m pip install --upgrade pip
+& $voicePython -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+& $voicePython -m pip install -r "$app\OpenVoice\requirements.txt"
+& $voicePython -m pip install -e "$app\OpenVoice"
 
 Write-Host "PDY Movie Studio dependencies installed."

@@ -19,6 +19,8 @@ $env:PORTRAIT_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-liveportrait
 $env:PORTRAIT_SOURCE_DIR = "$app\LivePortrait"
 $env:FACE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion\Scripts\python.exe"
 $env:FACE_SOURCE_DIR = "$app\FaceFusion"
+$env:VOICE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-openvoice\Scripts\python.exe"
+$env:VOICE_SOURCE_DIR = "$app\OpenVoice"
 
 Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
 
