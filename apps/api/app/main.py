@@ -71,3 +71,7 @@ from app.services.storyboard_database import initialize_storyboard_database
 
 initialize_storyboard_database()
 app.include_router(storyboards_router, prefix=settings.api_prefix)
+
+from app.api.routes.videos import router as videos_router
+
+app.include_router(videos_router, prefix=settings.api_prefix)

@@ -1,0 +1,22 @@
+$ErrorActionPreference = "Stop"
+$app = Split-Path -Parent $MyInvocation.MyCommand.Path
+$python = Get-Command python.exe -ErrorAction SilentlyContinue
+$pythonPath = if ($python) { $python.Source } else {
+    "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe"
+}
+
+$env:PDY_DATABASE_PATH = "$env:LOCALAPPDATA\PDY Movie Studio\data\pdy_movies.db"
+$env:PDY_DATA_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data"
+$env:WAN_GENERATE_PY = "$app\Wan2.2\generate.py"
+$env:WAN_PYTHON_EXE = $pythonPath
+$env:WAN_CHECKPOINT_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\Wan2.2-TI2V-5B"
+
+Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
+
+$web = "$app\web"
+$env:PORT = "3000"
+$env:HOSTNAME = "127.0.0.1"
+Start-Process -FilePath "node.exe" -ArgumentList "server.js" -WorkingDirectory $web -WindowStyle Hidden
+
+Start-Sleep -Seconds 4
+Start-Process "http://127.0.0.1:3000"

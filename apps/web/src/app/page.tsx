@@ -21,6 +21,12 @@ type ServiceStatus = {
   environment?: string;
 };
 
+type VideoJob = {
+  job_id: string;
+  status: "queued" | "downloading" | "running" | "completed" | "failed";
+  error?: string;
+};
+
 export default function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
@@ -31,6 +37,10 @@ export default function Dashboard() {
   const [notice, setNotice] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [videoPrompt, setVideoPrompt] = useState("");
+  const [videoSize, setVideoSize] = useState("1280*704");
+  const [videoJob, setVideoJob] = useState<VideoJob | null>(null);
+  const [videoGenerating, setVideoGenerating] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -53,6 +63,42 @@ export default function Dashboard() {
       setLoading(false);
     }
   }, []);
+
+  const generateVideo = async () => {
+    if (!videoPrompt.trim()) {
+      setError("Enter a video prompt.");
+      return;
+    }
+    setVideoGenerating(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/videos/generate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: videoPrompt.trim(), size: videoSize }),
+      });
+      if (!response.ok) throw new Error("Could not start video generation.");
+      setVideoJob(await response.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Video generation failed.");
+      setVideoGenerating(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!videoJob || videoJob.status === "completed" || videoJob.status === "failed") {
+      if (videoJob?.status === "completed" || videoJob?.status === "failed") {
+        setVideoGenerating(false);
+      }
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      const response = await fetch(`${API}${API_PREFIX}/videos/jobs/${videoJob.job_id}`);
+      if (response.ok) setVideoJob(await response.json());
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [videoJob]);
 
   const checkServices = useCallback(async () => {
     try {
@@ -347,6 +393,33 @@ export default function Dashboard() {
                 </article>
               ))}
             </div>
+          </section>
+
+          <section className="section" id="generate">
+            <div className="eyebrow">WAN2.2 VIDEO GENERATION</div>
+            <h2>Generate a video</h2>
+            <p className="section-description">The first generation downloads the TI2V-5B checkpoint. This can take time and requires a CUDA-capable NVIDIA GPU.</p>
+            <div className="video-form">
+              <label htmlFor="video-prompt">Prompt</label>
+              <textarea id="video-prompt" value={videoPrompt} onChange={(event) => setVideoPrompt(event.target.value)} maxLength={5000} />
+              <label htmlFor="video-size">Resolution</label>
+              <select id="video-size" value={videoSize} onChange={(event) => setVideoSize(event.target.value)}>
+                <option value="1280*704">720P · 1280×704</option>
+                <option value="832*480">480P · 832×480</option>
+              </select>
+              <button className="primary-button" disabled={videoGenerating} onClick={() => void generateVideo()}>
+                {videoGenerating ? "Generating..." : "Generate video"}
+              </button>
+            </div>
+            {videoJob && (
+              <div className="video-status">
+                <strong>Status:</strong> {videoJob.status}
+                {videoJob.error && <p>{videoJob.error}</p>}
+                {videoJob.status === "completed" && (
+                  <video controls src={`${API}${API_PREFIX}/videos/jobs/${videoJob.job_id}/file`} />
+                )}
+              </div>
+            )}
           </section>
 
           <section className="section" id="engines">

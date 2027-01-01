@@ -1,8 +1,12 @@
-﻿import sqlite3
+﻿import os
+import sqlite3
 from pathlib import Path
 from contextlib import contextmanager
 
-DATABASE_PATH = Path(__file__).resolve().parents[2] / "data" / "pdy_movies.db"
+DATABASE_PATH = Path(
+    os.environ.get("PDY_DATABASE_PATH")
+    or (Path(__file__).resolve().parents[2] / "data" / "pdy_movies.db")
+).expanduser()
 
 @contextmanager
 def get_connection():

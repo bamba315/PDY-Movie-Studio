@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +15,11 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    wan_generate_py: str = ""
+    wan_python_exe: str = ""
+    wan_checkpoint_dir: str = ""
+    pdy_data_dir: str = ""
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -27,6 +33,13 @@ class Settings(BaseSettings):
             for origin in self.cors_origins.split(",")
             if origin.strip()
         ]
+
+    @property
+    def data_dir(self) -> Path:
+        if self.pdy_data_dir:
+            return Path(self.pdy_data_dir).expanduser()
+        local_app_data = Path.home() / "AppData" / "Local"
+        return local_app_data / "PDY Movie Studio" / "data"
 
 
 @lru_cache
