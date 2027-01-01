@@ -52,3 +52,35 @@
 	path = third_party/PySceneDetect
 	url = https://github.com/Breakthrough/PySceneDetect.git
 	branch = main
+[submodule "third_party/llama.cpp"]
+	path = third_party/llama.cpp
+	url = https://github.com/ggml-org/llama.cpp.git
+	branch = master
+[submodule "third_party/freesound-python"]
+	path = third_party/freesound-python
+	url = https://github.com/MTG/freesound-python.git
+	branch = master
+[submodule "third_party/InternetArchive"]
+	path = third_party/InternetArchive
+	url = https://github.com/internetarchive/ia.git
+	branch = main
+[submodule "third_party/ComfyUI-WanVideoWrapper"]
+	path = third_party/ComfyUI-WanVideoWrapper
+	url = https://github.com/kijai/ComfyUI-WanVideoWrapper.git
+	branch = main
+[submodule "third_party/ComfyUI-ControlNet-Aux"]
+	path = third_party/ComfyUI-ControlNet-Aux
+	url = https://github.com/Fannovel16/comfyui_controlnet_aux.git
+	branch = main
+[submodule "third_party/ComfyUI-VideoHelperSuite"]
+	path = third_party/ComfyUI-VideoHelperSuite
+	url = https://github.com/Kosinkadink/ComfyUI-VideoHelperSuite.git
+	branch = main
+[submodule "third_party/ComfyUI-IPAdapter-Plus"]
+	path = third_party/ComfyUI-IPAdapter-Plus
+	url = https://github.com/cubiq/ComfyUI_IPAdapter_plus.git
+	branch = main
+[submodule "third_party/ComfyUI-Manager"]
+	path = third_party/ComfyUI-Manager
+	url = https://github.com/Comfy-Org/ComfyUI-Manager.git
+	branch = main
