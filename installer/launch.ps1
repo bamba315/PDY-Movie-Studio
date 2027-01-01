@@ -21,6 +21,7 @@ $env:FACE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion\Scrip
 $env:FACE_SOURCE_DIR = "$app\FaceFusion"
 $env:VOICE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-openvoice\Scripts\python.exe"
 $env:VOICE_SOURCE_DIR = "$app\OpenVoice"
+$env:QUALITY_PYTHON_EXE = $pythonPath
 
 Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
 

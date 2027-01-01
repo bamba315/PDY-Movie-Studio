@@ -99,3 +99,7 @@ app.include_router(identity_router, prefix=settings.api_prefix)
 from app.api.routes.voice import router as voice_router
 
 app.include_router(voice_router, prefix=settings.api_prefix)
+
+from app.api.routes.quality import router as quality_router
+
+app.include_router(quality_router, prefix=settings.api_prefix)

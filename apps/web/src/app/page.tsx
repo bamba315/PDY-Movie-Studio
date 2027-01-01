@@ -73,6 +73,9 @@ export default function Dashboard() {
   const [voiceReference, setVoiceReference] = useState<File | null>(null);
   const [voiceOutput, setVoiceOutput] = useState("");
   const [voiceLoading, setVoiceLoading] = useState(false);
+  const [qualityFile, setQualityFile] = useState<File | null>(null);
+  const [qualityResult, setQualityResult] = useState("");
+  const [qualityLoading, setQualityLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -332,6 +335,34 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Voice generation failed.");
     } finally {
       setVoiceLoading(false);
+    }
+  };
+
+  const analyzeQuality = async () => {
+    if (!qualityFile) {
+      setError("Choose a generated video.");
+      return;
+    }
+    setQualityLoading(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("video", qualityFile);
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/quality/analyze`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Quality analysis failed.");
+      }
+      setQualityResult(JSON.stringify(await response.json(), null, 2));
+      setNotice("Quality analysis completed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Quality analysis failed.");
+    } finally {
+      setQualityLoading(false);
     }
   };
 
@@ -607,6 +638,20 @@ export default function Dashboard() {
             <h2>Edit and export the movie</h2>
             <p className="section-description">OpenCut provides a local timeline for arranging generated clips, trimming, transitions, music, captions, and final export. Import generated MP4 files from the app.</p>
             <a className="primary-button" href="http://127.0.0.1:5173/editor" target="_blank" rel="noreferrer">Open OpenCut editor</a>
+          </section>
+
+          <section className="section" id="quality">
+            <div className="eyebrow">AUTOMATIC QUALITY CHECK</div>
+            <h2>Check a generated video</h2>
+            <p className="section-description">Checks sampled frames for black frames, flicker, and missing faces. A review result should be rerendered or repaired.</p>
+            <div className="video-form">
+              <label htmlFor="quality-video">Generated MP4</label>
+              <input id="quality-video" type="file" accept="video/mp4" onChange={(event) => setQualityFile(event.target.files?.[0] || null)} />
+              <button className="primary-button" disabled={qualityLoading} onClick={() => void analyzeQuality()}>
+                {qualityLoading ? "Analyzing..." : "Analyze quality"}
+              </button>
+            </div>
+            {qualityResult && <pre className="director-plan">{qualityResult}</pre>}
           </section>
 
           {error && <div className="message error-message">{error}</div>}

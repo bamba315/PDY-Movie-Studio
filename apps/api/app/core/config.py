@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     face_source_dir: str = ""
     voice_python_exe: str = ""
     voice_source_dir: str = ""
+    quality_python_exe: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
