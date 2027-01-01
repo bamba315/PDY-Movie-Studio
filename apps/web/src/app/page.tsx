@@ -29,71 +29,6 @@ type ServiceStatus = {
   environment?: string;
 };
 
-const searchMusic = async () => {
-  if (!musicQuery.trim()) return;
-  setMusicLoading(true);
-  setError("");
-  try {
-    const response = await fetch(`${API}${API_PREFIX}/music/search`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: musicQuery.trim() }),
-    });
-    if (!response.ok) throw new Error("Music search failed.");
-    const data = await response.json();
-    setMusicResults(data.results || []);
-  } catch (err) {
-    setError(err instanceof Error ? err.message : "Music search failed.");
-  } finally {
-    setMusicLoading(false);
-  }
-};
-
-const downloadMusic = async (identifier: string, fileName: string) => {
-  setMusicLoading(true);
-  setError("");
-  try {
-    const response = await fetch(`${API}${API_PREFIX}/music/download`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ identifier, file_name: fileName }),
-    });
-    if (!response.ok) {
-      const data = await response.json();
-      throw new Error(data.detail || "Music download failed.");
-    }
-    const data = await response.json();
-    setMusicSelected({ identifier: data.identifier, file_name: data.file_name });
-    setNotice("Music downloaded. Analyze beats before generating.");
-  } catch (err) {
-    setError(err instanceof Error ? err.message : "Music download failed.");
-  } finally {
-    setMusicLoading(false);
-  }
-};
-
-const analyzeMusic = async () => {
-  if (!musicSelected) return;
-  setMusicLoading(true);
-  setError("");
-  try {
-    const response = await fetch(`${API}${API_PREFIX}/music/analyze`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(musicSelected),
-    });
-    if (!response.ok) {
-      const data = await response.json();
-      throw new Error(data.detail || "Beat analysis failed.");
-    }
-    setMusicBeat(await response.json());
-  } catch (err) {
-    setError(err instanceof Error ? err.message : "Beat analysis failed.");
-  } finally {
-    setMusicLoading(false);
-  }
-};
-
 type VideoJob = {
   job_id: string;
   status: "queued" | "downloading" | "running" | "completed" | "failed";
@@ -196,6 +131,71 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Movie planning failed.");
     } finally {
       setDirectorPlanning(false);
+    }
+  };
+
+  const searchMusic = async () => {
+    if (!musicQuery.trim()) return;
+    setMusicLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/music/search`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: musicQuery.trim() }),
+      });
+      if (!response.ok) throw new Error("Music search failed.");
+      const data = await response.json();
+      setMusicResults(data.results || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Music search failed.");
+    } finally {
+      setMusicLoading(false);
+    }
+  };
+
+  const downloadMusic = async (identifier: string, fileName: string) => {
+    setMusicLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/music/download`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier, file_name: fileName }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Music download failed.");
+      }
+      const data = await response.json();
+      setMusicSelected({ identifier: data.identifier, file_name: data.file_name });
+      setNotice("Music downloaded. Analyze beats before generating.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Music download failed.");
+    } finally {
+      setMusicLoading(false);
+    }
+  };
+
+  const analyzeMusic = async () => {
+    if (!musicSelected) return;
+    setMusicLoading(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/music/analyze`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(musicSelected),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Beat analysis failed.");
+      }
+      setMusicBeat(await response.json());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Beat analysis failed.");
+    } finally {
+      setMusicLoading(false);
     }
   };
 
