@@ -1,6 +1,6 @@
 [Setup]
 AppName=PDY Movie Studio
-AppVersion=0.1.0
+AppVersion=0.1.1
 DefaultDirName={localappdata}\Programs\PDY Movie Studio
 DefaultGroupName=PDY Movie Studio
 OutputDir=.
@@ -31,7 +31,7 @@ Source: "launch.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "requirements-windows.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\bootstrap.ps1"""; Description: "Install Python, Node.js, PyTorch CUDA and Wan2.2 dependencies"; Flags: runascurrentuser waituntilterminated
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\bootstrap.ps1"""; Description: "Install the AI tools (large download)"; Flags: runascurrentuser waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; Description: "Start PDY Movie Studio"; Flags: runascurrentuser nowait skipifsilent
 
 [Icons]

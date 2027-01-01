@@ -1,98 +1,148 @@
+# Installs what PDY Movie Studio needs. The core (video generation) must succeed;
+# each add-on is independent, so one failing does not stop the others.
+# Safe to run again: anything already installed is reused.
+param([switch]$CoreOnly)
+
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+if ($env:PDY_SKIP_BOOTSTRAP) { exit 0 }
+
 $app = Split-Path -Parent $MyInvocation.MyCommand.Path
-$log = "$env:LOCALAPPDATA\PDY Movie Studio\installer-bootstrap.log"
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\PDY Movie Studio" | Out-Null
+$data = "$env:LOCALAPPDATA\PDY Movie Studio"
+$log = "$data\installer-bootstrap.log"
+New-Item -ItemType Directory -Force $data | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
 
-function Invoke-Winget {
-    param([string[]]$Arguments)
-    & winget.exe @Arguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "winget failed with exit code $LASTEXITCODE: winget $($Arguments -join ' ')"
+# Native programs do not stop a script by themselves when they fail.
+function Invoke-Checked {
+    param([string]$Program, [Parameter(ValueFromRemainingArguments = $true)]$Arguments)
+    & $Program @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "Failed with exit code ${LASTEXITCODE}: $Program $Arguments" }
+}
+
+# Pick up programs installed a moment ago without opening a new window.
+function Update-Path {
+    $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = "$env:Path;$machine;$user;$env:USERPROFILE\.bun\bin;$env:LOCALAPPDATA\Microsoft\WinGet\Links"
+}
+
+function Install-Package([string]$Id) {
+    if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+        throw "winget is missing. Update 'App Installer' from the Microsoft Store, then run setup again."
+    }
+    & winget.exe install --id $Id --exact --silent --accept-package-agreements --accept-source-agreements
+    # winget also reports an error for things that are already installed;
+    # what matters is whether the program can be found afterwards.
+    if ($LASTEXITCODE -ne 0) { Write-Warning "winget returned $LASTEXITCODE for $Id" }
+    Update-Path
+}
+
+function Find-Python([string]$Version) {
+    $short = $Version.Replace(".", "")
+    foreach ($path in "$env:LOCALAPPDATA\Programs\Python\Python$short\python.exe", "$env:ProgramFiles\Python$short\python.exe") {
+        if (Test-Path $path) { return $path }
+    }
+    if (Get-Command py.exe -ErrorAction SilentlyContinue) {
+        $found = & py.exe "-$Version" -c "import sys; print(sys.executable)"
+        if ($LASTEXITCODE -eq 0) { return "$found".Trim() }
+    }
+    return $null
+}
+
+function Get-Python([string]$Version) {
+    $found = Find-Python $Version
+    if (-not $found) {
+        Install-Package "Python.Python.$Version"
+        $found = Find-Python $Version
+    }
+    if (-not $found) { throw "Python $Version could not be installed." }
+    return $found
+}
+
+# Returns the Python inside a virtual environment, creating it when needed.
+function New-Venv([string]$Name, [string]$Version) {
+    $python = "$data\$Name\Scripts\python.exe"
+    if (-not (Test-Path $python)) {
+        $base = Get-Python $Version
+        & $base -m venv "$data\$Name" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "Could not create $Name" }
+    }
+    & $python -m pip install --upgrade pip | Out-Host
+    return $python
+}
+
+$failed = @()
+function Install-Addon([string]$Name, [scriptblock]$Steps) {
+    Write-Host "`n=== Add-on: $Name ==="
+    try { & $Steps }
+    catch {
+        Write-Warning "$Name was not installed: $_"
+        $script:failed += $Name
     }
 }
 
-if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
-    throw "winget is required. Update Windows App Installer and run the installer again."
-}
+try {
+    Update-Path
 
-Invoke-Winget @("install","--id","Python.Python.3.14","--exact","--silent","--accept-package-agreements","--accept-source-agreements")
-Invoke-Winget @("install","--id","OpenJS.NodeJS.LTS","--exact","--silent","--accept-package-agreements","--accept-source-agreements")
-Invoke-Winget @("install","--id","Python.Python.3.10","--exact","--silent","--accept-package-agreements","--accept-source-agreements")
-Invoke-Winget @("install","--id","Python.Python.3.11","--exact","--silent","--accept-package-agreements","--accept-source-agreements")
-Invoke-Winget @("install","--id","Oven-sh.Bun","--exact","--silent","--accept-package-agreements","--accept-source-agreements")
+    if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { Install-Package "OpenJS.NodeJS.LTS" }
+    if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { throw "Node.js could not be installed." }
 
-$pyLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
-if ($pyLauncher) {
-    $pythonPath = (& py.exe -3.14 -c "import sys; print(sys.executable)").Trim()
-} else {
-    $python = Get-Command python.exe -ErrorAction SilentlyContinue
-    if ($python) {
-        $pythonPath = $python.Source
+    Write-Host "`n=== Video generation (several GB, please wait) ==="
+    # Wan 2.2 needs numpy below 2, which does not exist for Python 3.14.
+    $wan = New-Venv "venv-wan" "3.11"
+    Invoke-Checked $wan -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+    Invoke-Checked $wan -m pip install -r "$app\requirements-windows.txt"
+
+    if (-not $CoreOnly) {
+        Install-Addon "beat analysis" {
+            Invoke-Checked $wan -m pip install -e "$app\BeatThis"
+        }
+        Install-Addon "director" {
+            $python = New-Venv "venv-director" "3.11"
+            Invoke-Checked $python -m pip install llama-cpp-python "huggingface_hub[cli]" --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+        }
+        Install-Addon "lip sync (MuseTalk)" {
+            $python = New-Venv "venv-musetalk" "3.10"
+            Invoke-Checked $python -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
+            Invoke-Checked $python -m pip install -r "$app\MuseTalk\requirements.txt" "huggingface_hub[hf_xet]"
+        }
+        Install-Addon "expression animation (LivePortrait)" {
+            $python = New-Venv "venv-liveportrait" "3.10"
+            Invoke-Checked $python -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
+            Invoke-Checked $python -m pip install -r "$app\LivePortrait\requirements.txt" "huggingface_hub[hf_xet]"
+        }
+        Install-Addon "character identity (FaceFusion)" {
+            $python = New-Venv "venv-facefusion" "3.11"
+            Invoke-Checked $python -m pip install -r "$app\FaceFusion\requirements.txt"
+            Push-Location "$app\FaceFusion"
+            try { Invoke-Checked $python facefusion.py install onnxruntime-gpu } finally { Pop-Location }
+        }
+        Install-Addon "cloned voices (OpenVoice)" {
+            $python = New-Venv "venv-openvoice" "3.10"
+            Invoke-Checked $python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+            Invoke-Checked $python -m pip install -r "$app\OpenVoice\requirements.txt"
+            Invoke-Checked $python -m pip install -e "$app\OpenVoice"
+        }
+        Install-Addon "timeline editor (OpenCut)" {
+            if (-not (Get-Command bun.exe -ErrorAction SilentlyContinue)) { Install-Package "Oven-sh.Bun" }
+            Push-Location "$app\OpenCut\apps\web"
+            try {
+                Invoke-Checked bun.exe install
+                Invoke-Checked bun.exe run build
+            } finally { Pop-Location }
+        }
     }
-}
-if (-not $pythonPath) {
-    $candidates = @(
-        "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe",
-        "$env:ProgramFiles\Python314\python.exe",
-        "${env:ProgramFiles(x86)}\Python314\python.exe"
-    )
-    $pythonPath = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $pythonPath) {
-        throw "Python 3.14 was installed but python.exe could not be found."
-    }
-}
 
-& $pythonPath -m pip install --upgrade pip
-& $pythonPath -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
-& $pythonPath -m pip install -r "$app\requirements-windows.txt"
-& $pythonPath -m pip install "huggingface_hub[cli]"
-& $pythonPath -m pip install -e "$app\BeatThis"
-
-$basePython = (& py.exe -3.10 -c "import sys; print(sys.executable)" 2>$null).Trim()
-if (-not $basePython) {
-    $basePython = "$env:LOCALAPPDATA\Programs\Python\Python310\python.exe"
+    Write-Host "`nSetup finished."
+    if ($failed) { Write-Warning "These add-ons failed: $($failed -join ', '). The app still opens. Details: $log" }
+    $code = 0
+} catch {
+    Write-Host "`nSETUP FAILED: $_" -ForegroundColor Red
+    Write-Host "Details are in $log"
+    $code = 1
 }
-$museVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-musetalk"
-$portraitVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-liveportrait"
-$faceVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion"
-$voiceVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-openvoice"
-$directorVenv = "$env:LOCALAPPDATA\PDY Movie Studio\venv-director"
-& $basePython -m venv $museVenv
-& $basePython -m venv $portraitVenv
-& $basePython -m venv $voiceVenv
-& $basePython -m venv $directorVenv
-$faceBase = (& py.exe -3.11 -c "import sys; print(sys.executable)" 2>$null).Trim()
-& $faceBase -m venv $faceVenv
-$musePython = "$museVenv\Scripts\python.exe"
-$portraitPython = "$portraitVenv\Scripts\python.exe"
-$facePython = "$faceVenv\Scripts\python.exe"
-$voicePython = "$voiceVenv\Scripts\python.exe"
-$directorPython = "$directorVenv\Scripts\python.exe"
-& $directorPython -m pip install --upgrade pip
-& $directorPython -m pip install llama-cpp-python "huggingface_hub[cli]"
-& $musePython -m pip install --upgrade pip
-& $musePython -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
-& $musePython -m pip install -r "$app\MuseTalk\requirements.txt"
-& $musePython -m pip install "huggingface_hub[hf_xet]"
-& $portraitPython -m pip install --upgrade pip
-& $portraitPython -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
-& $portraitPython -m pip install -r "$app\LivePortrait\requirements.txt"
-& $portraitPython -m pip install "huggingface_hub[hf_xet]"
-& $facePython -m pip install --upgrade pip
-& $facePython -m pip install -r "$app\FaceFusion\requirements.txt"
-Push-Location "$app\FaceFusion"
-& $facePython facefusion.py install onnxruntime-gpu
-Pop-Location
-& $voicePython -m pip install --upgrade pip
-& $voicePython -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-& $voicePython -m pip install -r "$app\OpenVoice\requirements.txt"
-& $voicePython -m pip install -e "$app\OpenVoice"
-Push-Location "$app\OpenCut\apps\web"
-bun.exe install
-bun.exe run build
-Pop-Location
-
-Write-Host "PDY Movie Studio dependencies installed."
 Stop-Transcript | Out-Null
+# Keep the window open so the message can be read.
+if (($code -ne 0 -or $failed) -and -not $CoreOnly) { Read-Host "Press Enter to close" | Out-Null }
+exit $code

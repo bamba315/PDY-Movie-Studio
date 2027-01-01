@@ -1,71 +1,82 @@
+# Starts the API and the web app, then opens the browser.
+param([switch]$Quiet)
+
 $ErrorActionPreference = "Stop"
 $app = Split-Path -Parent $MyInvocation.MyCommand.Path
-$log = "$env:LOCALAPPDATA\PDY Movie Studio\installer-launch.log"
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\PDY Movie Studio" | Out-Null
+$data = "$env:LOCALAPPDATA\PDY Movie Studio"
+$log = "$data\installer-launch.log"
+New-Item -ItemType Directory -Force "$data\data" | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
 
-$pyLauncher = Get-Command py.exe -ErrorAction SilentlyContinue
-if ($pyLauncher) {
-    $pythonPath = (& py.exe -3.14 -c "import sys; print(sys.executable)" 2>$null).Trim()
-}
-if (-not $pythonPath) {
-    $pythonPath = "$env:LOCALAPPDATA\Programs\Python\Python314\python.exe"
-}
-if (-not (Test-Path $pythonPath)) {
-    throw "Python 3.14 was not found. Check $env:LOCALAPPDATA\PDY Movie Studio\installer-bootstrap.log"
+function Test-Url([string]$Url) {
+    try { Invoke-WebRequest $Url -UseBasicParsing -TimeoutSec 5 | Out-Null; return $true }
+    catch { return $false }
 }
 
-$nodePath = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
-if (-not $nodePath) {
-    $nodeCandidates = @(
-        "$env:ProgramFiles\nodejs\node.exe",
-        "${env:ProgramFiles(x86)}\nodejs\node.exe",
-        "$env:LOCALAPPDATA\Programs\nodejs\node.exe"
-    )
-    $nodePath = $nodeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-if (-not $nodePath) {
-    throw "Node.js was not found. Check $env:LOCALAPPDATA\PDY Movie Studio\installer-bootstrap.log"
+# A first start can be slow while Windows scans the new program.
+function Wait-Url([string]$Url, [string]$Name) {
+    for ($i = 0; $i -lt 90; $i++) {
+        if (Test-Url $Url) { return }
+        Start-Sleep -Seconds 1
+    }
+    throw "The $Name did not start."
 }
 
-$bunPath = (Get-Command bun.exe -ErrorAction SilentlyContinue).Source
-if (-not $bunPath) {
-    $bunPath = "$env:USERPROFILE\.bun\bin\bun.exe"
-}
-
-$env:PDY_DATABASE_PATH = "$env:LOCALAPPDATA\PDY Movie Studio\data\pdy_movies.db"
-$env:PDY_DATA_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data"
-$env:WAN_GENERATE_PY = "$app\Wan2.2\generate.py"
-$env:WAN_PYTHON_EXE = $pythonPath
-$env:WAN_CHECKPOINT_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\Wan2.2-TI2V-5B"
-$env:DIRECTOR_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-director\Scripts\python.exe"
-$env:DIRECTOR_MODEL_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\director"
-$env:BEAT_PYTHON_EXE = $pythonPath
-$env:MUSE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-musetalk\Scripts\python.exe"
-$env:MUSE_SOURCE_DIR = "$app\MuseTalk"
-$env:PORTRAIT_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-liveportrait\Scripts\python.exe"
-$env:PORTRAIT_SOURCE_DIR = "$app\LivePortrait"
-$env:FACE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-facefusion\Scripts\python.exe"
-$env:FACE_SOURCE_DIR = "$app\FaceFusion"
-$env:VOICE_PYTHON_EXE = "$env:LOCALAPPDATA\PDY Movie Studio\venv-openvoice\Scripts\python.exe"
-$env:VOICE_SOURCE_DIR = "$app\OpenVoice"
-$env:QUALITY_PYTHON_EXE = $pythonPath
-
-Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
-
-$web = "$app\web"
-$env:PORT = "3000"
-$env:HOSTNAME = "127.0.0.1"
-Start-Process -FilePath $nodePath -ArgumentList "server.js" -WorkingDirectory $web -WindowStyle Hidden
-if (Test-Path $bunPath) {
-    Start-Process -FilePath $bunPath -ArgumentList "run preview -- --host 127.0.0.1 --port 5173" -WorkingDirectory "$app\OpenCut\apps\web" -WindowStyle Hidden
-}
-
-Start-Sleep -Seconds 6
 try {
-    Invoke-WebRequest "http://127.0.0.1:8000/api/v1/health" -UseBasicParsing -TimeoutSec 5 | Out-Null
+    $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = "$env:Path;$machine;$user;$env:USERPROFILE\.bun\bin"
+
+    $node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
+    if (-not $node) { throw "Node.js is not installed. Run the PDY Movie Studio installer again." }
+
+    $wan = "$data\venv-wan\Scripts\python.exe"
+    $env:PDY_DATABASE_PATH = "$data\data\pdy_movies.db"
+    $env:PDY_DATA_DIR = "$data\data"
+    $env:WAN_GENERATE_PY = "$app\Wan2.2\generate.py"
+    $env:WAN_PYTHON_EXE = $wan
+    $env:WAN_CHECKPOINT_DIR = "$data\data\models\Wan2.2-TI2V-5B"
+    $env:DIRECTOR_PYTHON_EXE = "$data\venv-director\Scripts\python.exe"
+    $env:DIRECTOR_MODEL_DIR = "$data\data\models\director"
+    $env:BEAT_PYTHON_EXE = $wan
+    $env:MUSE_PYTHON_EXE = "$data\venv-musetalk\Scripts\python.exe"
+    $env:MUSE_SOURCE_DIR = "$app\MuseTalk"
+    $env:PORTRAIT_PYTHON_EXE = "$data\venv-liveportrait\Scripts\python.exe"
+    $env:PORTRAIT_SOURCE_DIR = "$app\LivePortrait"
+    $env:FACE_PYTHON_EXE = "$data\venv-facefusion\Scripts\python.exe"
+    $env:FACE_SOURCE_DIR = "$app\FaceFusion"
+    $env:VOICE_PYTHON_EXE = "$data\venv-openvoice\Scripts\python.exe"
+    $env:VOICE_SOURCE_DIR = "$app\OpenVoice"
+    $env:QUALITY_PYTHON_EXE = $wan
+
+    $api = "http://127.0.0.1:8000/api/v1/health"
+    if (-not (Test-Url $api)) {
+        Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden `
+            -RedirectStandardError "$data\api-error.log" -RedirectStandardOutput "$data\api.log"
+    }
+    Wait-Url $api "backend (see $data\api-error.log)"
+
+    if (-not (Test-Url "http://127.0.0.1:3000")) {
+        $env:PORT = "3000"
+        $env:HOSTNAME = "127.0.0.1"
+        Start-Process -FilePath $node -ArgumentList "server.js" -WorkingDirectory "$app\web" -WindowStyle Hidden
+    }
+    Wait-Url "http://127.0.0.1:3000" "web app"
+
+    $bun = (Get-Command bun.exe -ErrorAction SilentlyContinue).Source
+    if ($bun -and (Test-Path "$app\OpenCut\apps\web\node_modules")) {
+        Start-Process -FilePath $bun -ArgumentList "run preview -- --host 127.0.0.1 --port 5173" -WorkingDirectory "$app\OpenCut\apps\web" -WindowStyle Hidden
+    }
+
+    if (-not $Quiet) { Start-Process "http://127.0.0.1:3000" }
+    Stop-Transcript | Out-Null
 } catch {
-    throw "PDY API did not become healthy. Check $log"
+    $message = "PDY Movie Studio could not start.`n`n$_`n`nLog: $log"
+    Write-Host $message
+    Stop-Transcript | Out-Null
+    if (-not $Quiet) {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show($message, "PDY Movie Studio") | Out-Null
+    }
+    exit 1
 }
-Start-Process "http://127.0.0.1:3000"
-Stop-Transcript | Out-Null
