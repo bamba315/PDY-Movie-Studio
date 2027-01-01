@@ -75,3 +75,7 @@ app.include_router(storyboards_router, prefix=settings.api_prefix)
 from app.api.routes.videos import router as videos_router
 
 app.include_router(videos_router, prefix=settings.api_prefix)
+
+from app.api.routes.director import router as director_router
+
+app.include_router(director_router, prefix=settings.api_prefix)

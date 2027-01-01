@@ -41,6 +41,9 @@ export default function Dashboard() {
   const [videoSize, setVideoSize] = useState("1280*704");
   const [videoJob, setVideoJob] = useState<VideoJob | null>(null);
   const [videoGenerating, setVideoGenerating] = useState(false);
+  const [directorRequest, setDirectorRequest] = useState("");
+  const [directorPlan, setDirectorPlan] = useState("");
+  const [directorPlanning, setDirectorPlanning] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -83,6 +86,32 @@ export default function Dashboard() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Video generation failed.");
       setVideoGenerating(false);
+    }
+  };
+
+  const planMovie = async () => {
+    if (!directorRequest.trim()) {
+      setError("Enter a movie idea.");
+      return;
+    }
+    setDirectorPlanning(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/director/plan`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ request: directorRequest.trim() }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Could not create a movie plan.");
+      }
+      setDirectorPlan(JSON.stringify(await response.json(), null, 2));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Movie planning failed.");
+    } finally {
+      setDirectorPlanning(false);
     }
   };
 
@@ -420,6 +449,20 @@ export default function Dashboard() {
                 )}
               </div>
             )}
+          </section>
+
+          <section className="section" id="director">
+            <div className="eyebrow">LOCAL MOVIE DIRECTOR</div>
+            <h2>Describe the movie</h2>
+            <p className="section-description">The first plan uses a local Qwen GGUF model. No paid AI API is used.</p>
+            <div className="video-form">
+              <label htmlFor="director-request">Movie request</label>
+              <textarea id="director-request" value={directorRequest} onChange={(event) => setDirectorRequest(event.target.value)} maxLength={10000} />
+              <button className="primary-button" disabled={directorPlanning} onClick={() => void planMovie()}>
+                {directorPlanning ? "Planning..." : "Create movie plan"}
+              </button>
+            </div>
+            {directorPlan && <pre className="director-plan">{directorPlan}</pre>}
           </section>
 
           <section className="section" id="engines">

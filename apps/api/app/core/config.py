@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     wan_python_exe: str = ""
     wan_checkpoint_dir: str = ""
     pdy_data_dir: str = ""
+    director_python_exe: str = ""
+    director_model_dir: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",
