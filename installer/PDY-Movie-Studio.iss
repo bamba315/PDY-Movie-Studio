@@ -33,3 +33,47 @@ Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -Fil
 [Icons]
 Name: "{autoprograms}\PDY Movie Studio"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\api\pdy-api.exe"
 Name: "{autodesktop}\PDY Movie Studio"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\api\pdy-api.exe"
+
+[Code]
+var
+  ExistingPage: TInputOptionWizardPage;
+  ExistingFound: Boolean;
+
+procedure InitializeWizard();
+begin
+  ExistingFound :=
+    DirExists(ExpandConstant('{localappdata}\Programs\PDY Movie Studio')) or
+    DirExists(ExpandConstant('{localappdata}\PDY Movie Studio'));
+
+  if ExistingFound then
+  begin
+    ExistingPage := CreateInputOptionPage(
+      wpSelectTasks,
+      'Existing installation',
+      'Choose how to handle existing PDY files',
+      'An existing PDY Movie Studio installation was found. Keep existing data and update the app, or erase all existing PDY app/data files and start fresh.',
+      False,
+      ['Keep existing data and update app',
+       'Erase existing PDY app/data and start fresh']
+    );
+    ExistingPage.SelectedValueIndex := 0;
+  end;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  if ExistingPage = nil then
+    Result := False
+  else
+    Result := (PageID = ExistingPage.ID) and not ExistingFound;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if (CurStep = ssInstall) and (ExistingPage <> nil) and
+     (ExistingPage.SelectedValueIndex = 1) then
+  begin
+    DelTree(ExpandConstant('{localappdata}\Programs\PDY Movie Studio'), True, True, False);
+    DelTree(ExpandConstant('{localappdata}\PDY Movie Studio'), True, True, False);
+  end;
+end;
