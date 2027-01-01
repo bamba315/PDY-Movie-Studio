@@ -61,6 +61,10 @@ export default function Dashboard() {
   const [lipAudio, setLipAudio] = useState<File | null>(null);
   const [lipOutput, setLipOutput] = useState("");
   const [lipLoading, setLipLoading] = useState(false);
+  const [portraitSource, setPortraitSource] = useState<File | null>(null);
+  const [portraitDriving, setPortraitDriving] = useState<File | null>(null);
+  const [portraitOutput, setPortraitOutput] = useState("");
+  const [portraitLoading, setPortraitLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -230,6 +234,36 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Lip sync failed.");
     } finally {
       setLipLoading(false);
+    }
+  };
+
+  const generatePortrait = async () => {
+    if (!portraitSource || !portraitDriving) {
+      setError("Choose a portrait source and expression driving video.");
+      return;
+    }
+    setPortraitLoading(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("source", portraitSource);
+    form.append("driving", portraitDriving);
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/portrait/generate`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Portrait animation failed.");
+      }
+      const data = await response.json();
+      setPortraitOutput(data.job_id);
+      setNotice("Portrait animation completed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Portrait animation failed.");
+    } finally {
+      setPortraitLoading(false);
     }
   };
 
@@ -443,6 +477,24 @@ export default function Dashboard() {
             </div>
             {lipOutput && (
               <video controls src={`${API}${API_PREFIX}/lipsync/file/${lipOutput}`} />
+            )}
+          </section>
+
+          <section className="section" id="portrait">
+            <div className="eyebrow">LIVEPORTRAIT EXPRESSIONS</div>
+            <h2>Animate facial expressions and blinks</h2>
+            <p className="section-description">A portrait image is driven by a reference face video. The first run downloads LivePortrait weights.</p>
+            <div className="video-form">
+              <label htmlFor="portrait-source">Portrait image</label>
+              <input id="portrait-source" type="file" accept="image/*" onChange={(event) => setPortraitSource(event.target.files?.[0] || null)} />
+              <label htmlFor="portrait-driving">Expression driving video</label>
+              <input id="portrait-driving" type="file" accept="video/mp4" onChange={(event) => setPortraitDriving(event.target.files?.[0] || null)} />
+              <button className="primary-button" disabled={portraitLoading} onClick={() => void generatePortrait()}>
+                {portraitLoading ? "Animating portrait..." : "Animate portrait"}
+              </button>
+            </div>
+            {portraitOutput && (
+              <video controls src={`${API}${API_PREFIX}/portrait/file/${portraitOutput}`} />
             )}
           </section>
 

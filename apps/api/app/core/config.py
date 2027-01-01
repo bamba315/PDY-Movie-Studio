@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     beat_python_exe: str = ""
     muse_python_exe: str = ""
     muse_source_dir: str = ""
+    portrait_python_exe: str = ""
+    portrait_source_dir: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

@@ -135,6 +135,7 @@ button, a { font: inherit; }
 .music-result { display: grid; gap: 6px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
 .music-result button { width: fit-content; }
 #lipsync video { display: block; width: 100%; max-width: 760px; margin-top: 18px; }
+#portrait video { display: block; width: 100%; max-width: 760px; margin-top: 18px; }
 .workflow-card { background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 17px; min-height: 155px; }
 .workflow-number { color: #b5a0ff; font-size: 11px; letter-spacing: 1px; }
 .workflow-card h3 { font-size: 13px; margin: 17px 0 7px; }

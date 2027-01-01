@@ -87,3 +87,7 @@ app.include_router(music_router, prefix=settings.api_prefix)
 from app.api.routes.lipsync import router as lipsync_router
 
 app.include_router(lipsync_router, prefix=settings.api_prefix)
+
+from app.api.routes.portrait import router as portrait_router
+
+app.include_router(portrait_router, prefix=settings.api_prefix)
