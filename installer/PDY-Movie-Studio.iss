@@ -13,6 +13,8 @@ UninstallDisplayIcon={app}\api\pdy-api.exe
 [Files]
 Source: "..\apps\api\dist\pdy-api.exe"; DestDir: "{app}\api"; Flags: ignoreversion
 Source: "..\apps\web\.next\standalone\*"; DestDir: "{app}\web"; Flags: recursesubdirs ignoreversion
+Source: "..\apps\web\.next\static\*"; DestDir: "{app}\web\.next\static"; Flags: recursesubdirs ignoreversion
+Source: "..\apps\web\public\*"; DestDir: "{app}\web\public"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\Wan2.2\*"; DestDir: "{app}\Wan2.2"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\BeatThis\*"; DestDir: "{app}\BeatThis"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\MuseTalk\*"; DestDir: "{app}\MuseTalk"; Flags: recursesubdirs ignoreversion
@@ -27,3 +29,7 @@ Source: "requirements-windows.txt"; DestDir: "{app}"; Flags: ignoreversion
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\bootstrap.ps1"""; Description: "Install Python, Node.js, PyTorch CUDA and Wan2.2 dependencies"; Flags: runascurrentuser waituntilterminated
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; Description: "Start PDY Movie Studio"; Flags: runascurrentuser nowait skipifsilent
+
+[Icons]
+Name: "{autoprograms}\PDY Movie Studio"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\api\pdy-api.exe"
+Name: "{autodesktop}\PDY Movie Studio"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"; IconFilename: "{app}\api\pdy-api.exe"
