@@ -6,25 +6,20 @@ import uuid
 from pathlib import Path
 
 from app.core.config import get_settings
-
-_jobs: dict[str, dict] = {}
-_lock = threading.Lock()
-
-
-def _job(job_id: str) -> dict:
-    with _lock:
-        return dict(_jobs[job_id])
-
+from app.services.video_job_database import (
+    get_job as db_get_job,
+    initialize,
+    insert_job,
+    resumable_jobs,
+    update_job,
+)
 
 def get_job(job_id: str) -> dict | None:
-    with _lock:
-        job = _jobs.get(job_id)
-        return dict(job) if job else None
+    return db_get_job(job_id)
 
 
 def _update(job_id: str, **changes) -> None:
-    with _lock:
-        _jobs[job_id].update(changes)
+    update_job(job_id, **changes)
 
 
 def _default_generate_py() -> Path:
@@ -182,13 +177,14 @@ def start_generation(
     music_start_seconds: float = 0,
 ) -> dict:
     job_id = uuid.uuid4().hex
-    with _lock:
-        _jobs[job_id] = {
-            "job_id": job_id,
-            "status": "queued",
-            "output_file": "",
-            "error": "",
-        }
+    insert_job(
+        job_id,
+        prompt,
+        size,
+        music_identifier,
+        music_file_name,
+        music_start_seconds,
+    )
     thread = threading.Thread(
         target=_worker,
         args=(
@@ -202,4 +198,26 @@ def start_generation(
         daemon=True,
     )
     thread.start()
-    return _job(job_id)
+    return get_job(job_id) or {}
+
+
+def initialize_video_jobs() -> None:
+    initialize()
+
+
+def resume_pending_jobs() -> None:
+    for job in resumable_jobs():
+        update_job(job["job_id"], status="queued")
+        thread = threading.Thread(
+            target=_worker,
+            args=(
+                job["job_id"],
+                job["prompt"],
+                job["size"],
+                job["music_identifier"],
+                job["music_file_name"],
+                job["music_start_seconds"],
+            ),
+            daemon=True,
+        )
+        thread.start()
