@@ -57,6 +57,10 @@ export default function Dashboard() {
   const [musicSelected, setMusicSelected] = useState<{ identifier: string; file_name: string } | null>(null);
   const [musicBeat, setMusicBeat] = useState<{ bpm: number; first_downbeat: number } | null>(null);
   const [musicLoading, setMusicLoading] = useState(false);
+  const [lipVideo, setLipVideo] = useState<File | null>(null);
+  const [lipAudio, setLipAudio] = useState<File | null>(null);
+  const [lipOutput, setLipOutput] = useState("");
+  const [lipLoading, setLipLoading] = useState(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -196,6 +200,36 @@ export default function Dashboard() {
       setError(err instanceof Error ? err.message : "Beat analysis failed.");
     } finally {
       setMusicLoading(false);
+    }
+  };
+
+  const generateLipSync = async () => {
+    if (!lipVideo || !lipAudio) {
+      setError("Choose a face video and audio file.");
+      return;
+    }
+    setLipLoading(true);
+    setError("");
+    setNotice("");
+    const form = new FormData();
+    form.append("video", lipVideo);
+    form.append("audio", lipAudio);
+    try {
+      const response = await fetch(`${API}${API_PREFIX}/lipsync/generate`, {
+        method: "POST",
+        body: form,
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.detail || "Lip sync failed.");
+      }
+      const data = await response.json();
+      setLipOutput(data.job_id);
+      setNotice("Lip sync completed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Lip sync failed.");
+    } finally {
+      setLipLoading(false);
     }
   };
 
@@ -391,6 +425,24 @@ export default function Dashboard() {
                 </button>
                 {musicBeat && <p>BPM: {musicBeat.bpm} · First downbeat: {musicBeat.first_downbeat}s</p>}
               </div>
+            )}
+          </section>
+
+          <section className="section" id="lipsync">
+            <div className="eyebrow">MUSEtalk LIP SYNC</div>
+            <h2>Sync dialogue to a face video</h2>
+            <p className="section-description">The first run downloads MuseTalk weights. Use a clear face video and a WAV/MP3 dialogue file.</p>
+            <div className="video-form">
+              <label htmlFor="lip-video">Face video</label>
+              <input id="lip-video" type="file" accept="video/mp4,image/*" onChange={(event) => setLipVideo(event.target.files?.[0] || null)} />
+              <label htmlFor="lip-audio">Dialogue audio</label>
+              <input id="lip-audio" type="file" accept="audio/*" onChange={(event) => setLipAudio(event.target.files?.[0] || null)} />
+              <button className="primary-button" disabled={lipLoading} onClick={() => void generateLipSync()}>
+                {lipLoading ? "Generating lip sync..." : "Generate lip sync"}
+              </button>
+            </div>
+            {lipOutput && (
+              <video controls src={`${API}${API_PREFIX}/lipsync/file/${lipOutput}`} />
             )}
           </section>
 

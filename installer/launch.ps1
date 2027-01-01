@@ -13,6 +13,8 @@ $env:WAN_CHECKPOINT_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\Wan2.2
 $env:DIRECTOR_PYTHON_EXE = $pythonPath
 $env:DIRECTOR_MODEL_DIR = "$env:LOCALAPPDATA\PDY Movie Studio\data\models\director"
 $env:BEAT_PYTHON_EXE = $pythonPath
+$env:MUSE_PYTHON_EXE = & py.exe -3.10 -c "import sys; print(sys.executable)"
+$env:MUSE_SOURCE_DIR = "$app\MuseTalk"
 
 Start-Process -FilePath "$app\api\pdy-api.exe" -WorkingDirectory "$app\api" -WindowStyle Hidden
 
