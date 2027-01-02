@@ -31,7 +31,9 @@ function Install-Package([string]$Id) {
     if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
         throw "winget is missing. Update 'App Installer' from the Microsoft Store, then run setup again."
     }
-    & winget.exe install --id $Id --exact --silent --accept-package-agreements --accept-source-agreements
+    & winget.exe install --id $Id --exact --silent --accept-package-agreements --accept-source-agreements | Out-Host
+    # Out-Host above: otherwise winget's text becomes part of what the calling
+    # function returns, such as the path to Python.
     # winget also reports an error for things that are already installed;
     # what matters is whether the program can be found afterwards.
     if ($LASTEXITCODE -ne 0) { Write-Warning "winget returned $LASTEXITCODE for $Id" }

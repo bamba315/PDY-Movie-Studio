@@ -43,6 +43,10 @@ jobs:
           npm ci
           npm run build
 
+      - name: Test the setup script
+        shell: powershell
+        run: .\installer\test-bootstrap.ps1
+
       - name: Compile the installer
         shell: pwsh
         run: |
