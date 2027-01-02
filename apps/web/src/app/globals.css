@@ -226,6 +226,7 @@ textarea[rows="26"] { padding: 18px 22px; }
 .inspector { grid-row: 2; overflow: auto; padding: 8px 10px; }
 .inspector h2 { font-size: 13px; margin: 2px 0 8px; overflow-wrap: anywhere; }
 .inspector .project-form { grid-template-columns: minmax(0, 1fr); padding: 0; border: 0; margin: 8px 0; gap: 8px; }
+.quality-result { max-width: 760px; overflow: auto; padding: 12px; background: #242426; border: 1px solid #47474b; border-radius: 6px; white-space: pre-wrap; }
 .clip-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0 0 10px; font: 11px var(--mono); }
 .clip-info dt { color: var(--muted); } .clip-info dd { margin: 0; overflow-wrap: anywhere; }
 .advanced { border-block: 1px solid #47474b; padding: 6px 0; margin: 8px 0; }

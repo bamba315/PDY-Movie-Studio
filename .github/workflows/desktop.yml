@@ -44,7 +44,7 @@ jobs:
       - name: Test the backend
         working-directory: apps/api
         run: |
-          python -m pip install -e ".[dev,speech]" pyinstaller
+          python -m pip install -e ".[dev,speech,analysis]" pyinstaller
           python -m pytest -q
 
       - name: Package the backend

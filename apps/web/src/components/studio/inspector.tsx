@@ -48,12 +48,14 @@ function VideoSettings({ shotId }: { shotId: string }) {
 export function Inspector({ clip }: { clip?: Clip }) {
   const { data, act } = useStudio();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Shot");
+  const [quality, setQuality] = useState("");
   if (!clip) return <aside className="inspector"><p className="hint">Select a shot on the timeline to edit it.</p></aside>;
 
   const { shot, scene } = clip;
   const base = `/projects/${data.project.id}`;
   const panels = data.panels.filter((p) => p.shot_id === shot.id);
   const cues = data.cues.filter((c) => c.shot_id === shot.id);
+  const videoId = clip.video?.id;
 
   return (
     <aside className="inspector" aria-label="Shot properties">
@@ -75,6 +77,26 @@ export function Inspector({ clip }: { clip?: Clip }) {
           <VideoSettings key={`settings-${shot.id}`} shotId={shot.id} />
           <GenerateButton type="shot_video" targetId={shot.id} label={clip.video ? "Regenerate video" : "Generate video"} />
           {clip.video && <GenerateButton type="video_upscale" targetId={shot.id} label="Sharpen to 1080p" />}
+          {clip.video && (
+            <button
+              className="refresh-button"
+              onClick={async () => {
+                setQuality("");
+                try {
+                  if (!videoId) return;
+                  const result = await send<{ quality_score: number; status: string; black_frame_pct: number; flicker_pct: number; face_missing_pct: number }>(
+                    `/projects/${data.project.id}/quality/analyze`,
+                    "POST",
+                    { media_id: videoId },
+                  );
+                  setQuality(JSON.stringify(result, null, 2));
+                } catch (reason) {
+                  setQuality(reason instanceof Error ? reason.message : "Quality analysis failed.");
+                }
+              }}
+            >Check quality</button>
+          )}
+          {quality && <pre className="quality-result">{quality}</pre>}
           <RecordForm
             key={shot.id}
             fields={SHOT}
