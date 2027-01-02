@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.models.shots import ShotCreate, ShotUpdate
+from app.models.shots import ShotCreate, ShotReorder, ShotUpdate
 from app.services import media_store
 from app.services.common import require_project, update_fields
 from app.services.deletion import delete_shot_records, prune_orphans
@@ -109,6 +109,38 @@ def create_shot(project_id: str, scene_id: str, payload: ShotCreate):
         ).fetchone()
 
         return dict(row)
+
+
+@router.post("/projects/{project_id}/scenes/{scene_id}/shots/reorder")
+def reorder_shots(project_id: str, scene_id: str, payload: ShotReorder):
+    """Play a scene's shots in the given order, keeping the set of shot numbers."""
+    with get_connection() as connection:
+        verify_scene(connection, project_id, scene_id)
+        # Lock before reading, so a shot added meanwhile cannot be left out.
+        connection.execute("BEGIN IMMEDIATE")
+        rows = connection.execute(
+            "SELECT id, shot_number FROM shots WHERE scene_id = ? ORDER BY shot_number",
+            (scene_id,),
+        ).fetchall()
+        if sorted(payload.shot_ids) != sorted(row["id"] for row in rows):
+            raise HTTPException(
+                status_code=409,
+                detail="The order must list every shot of this scene exactly once",
+            )
+
+        now = utc_now()
+        # Numbers are unique within a scene, so move them all out of the way first.
+        connection.execute(
+            "UPDATE shots SET shot_number = -shot_number WHERE scene_id = ?", (scene_id,)
+        )
+        connection.executemany(
+            "UPDATE shots SET shot_number = ?, updated_at = ? WHERE id = ?",
+            [(row["shot_number"], now, shot_id) for row, shot_id in zip(rows, payload.shot_ids)],
+        )
+        ordered = connection.execute(
+            "SELECT * FROM shots WHERE scene_id = ? ORDER BY shot_number", (scene_id,)
+        ).fetchall()
+        return [dict(row) for row in ordered]
 
 
 @router.patch(

@@ -9,12 +9,14 @@ const STEPS = [
   ["4. Storyboard", "All images makes a picture per panel. Replace any you dislike."],
   ["5. Film", "All videos turns the pictures into shots. Use the inspector to adjust one shot and take it again."],
   ["6. Sound", "All audio creates dialogue, effects and music. Mute, solo and set the volume on the timeline."],
-  ["7. Finish", "Sharpen all for 1080p, then Export film."],
+  ["7. Edit", "On the timeline, drag a clip to reorder it within its scene, or drag its right edge to set how long it plays. Undo reverses it."],
+  ["8. Finish", "Sharpen all for 1080p, then Export film."],
 ];
 export const KEYS = [
   ["Space or K", "Play or pause"], ["L", "Play"], ["J", "Back 5 seconds"],
   ["Left / Right", "One frame back or forward"], ["Up / Down", "Previous or next shot"],
-  ["Home / End", "Start or end of film"], ["?", "This guide"],
+  ["Home / End", "Start or end of film"], ["[ / ]", "Shorten or lengthen the shot by 1 second"],
+  [", / .", "Move the shot earlier or later"], ["Ctrl+Z", "Undo a timeline edit"], ["?", "This guide"],
 ];
 
 export function Guide({ onClose }: { onClose: () => void }) {

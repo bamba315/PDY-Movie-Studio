@@ -3,7 +3,7 @@
 import { Headphones, Volume2, VolumeX, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { clipAt, fileUrl, framecode, timecode, type Cut } from "./cut";
+import { clipAt, fileUrl, framecode, timecode, type Clip, type Cut } from "./cut";
 import { BatchButton, useStudio } from "./shared";
 import { Waveform } from "./waveform";
 
@@ -19,12 +19,21 @@ const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900];
 const toggle = (list: string[], item: string) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
-export function Timeline({ cut, time, seek, mix, setMix }: {
+type Drag = { id: string; mode: "trim" | "move"; from: number; dx: number; moved: boolean };
+
+/** Whole seconds a clip lasts after dragging its edge by dx pixels. */
+const trimmed = (seconds: number, dx: number, zoom: number) => Math.max(1, Math.round(seconds + dx / zoom));
+
+export function Timeline({ cut, time, seek, mix, setMix, onTrim, onMove }: {
   cut: Cut; time: number; seek: (time: number) => void; mix: Mix; setMix: (mix: Mix) => void;
+  onTrim: (clip: Clip, seconds: number) => void; onMove: (clip: Clip, place: number) => void;
 }) {
   const { data } = useStudio();
   const [zoom, setZoom] = useState(32); // pixels per second
   const scroller = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<Drag>();
+  // The drag that just ended, so its click does not also move the playhead.
+  const dragged = useRef(false);
   const current = clipAt(cut, time);
   const width = Math.max(cut.total * zoom, 900);
   const step = STEPS.find((s) => s * zoom >= 110) ?? 900;
@@ -43,6 +52,40 @@ export function Timeline({ cut, time, seek, mix, setMix }: {
     else if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     seek((event.clientX - event.currentTarget.getBoundingClientRect().left) / zoom);
   }
+
+  // Where a clip dropped after moving dx pixels would sit within its scene.
+  function place(clip: Clip, dx: number) {
+    const centre = clip.start + clip.seconds / 2 + dx / zoom;
+    return cut.clips.filter((c) => c.scene.id === clip.scene.id && c !== clip && c.start + c.seconds / 2 < centre).length;
+  }
+
+  function press(event: React.PointerEvent<HTMLButtonElement>, clip: Clip) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragged.current = false;
+    const mode = (event.target as HTMLElement).classList.contains("trim") ? "trim" : "move";
+    setDrag({ id: clip.shot.id, mode, from: event.clientX, dx: 0, moved: false });
+  }
+
+  function move(event: React.PointerEvent<HTMLButtonElement>) {
+    if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const dx = event.clientX - drag.from;
+    const moved = drag.moved || Math.abs(dx) > 4;
+    dragged.current = moved;
+    setDrag({ ...drag, dx, moved });
+  }
+
+  function release(clip: Clip) {
+    if (drag?.moved) {
+      if (drag.mode === "trim") onTrim(clip, trimmed(clip.seconds, drag.dx, zoom));
+      else onMove(clip, place(clip, drag.dx));
+    }
+    setDrag(undefined);
+  }
+
+  // While an edge is dragged, the clips after it ripple along.
+  const trimming = drag?.mode === "trim" ? cut.clips.find((c) => c.shot.id === drag.id) : undefined;
+  const ripple = trimming ? trimmed(trimming.seconds, drag!.dx, zoom) - trimming.seconds : 0;
 
   const scenes = [...new Map(cut.clips.map((c) => [c.scene.id, c.scene])).values()].map((scene) => {
     const clips = cut.clips.filter((c) => c.scene.id === scene.id);
@@ -103,19 +146,35 @@ export function Timeline({ cut, time, seek, mix, setMix }: {
               ))}
             </div>
             <div className="lane video">
-              {cut.clips.map((clip) => (
-                <button
-                  key={clip.shot.id}
-                  className={`clip ${clip.video ? "filmed" : clip.image ? "boarded" : ""} ${clip === current ? "selected" : ""}`}
-                  style={{ left: clip.start * zoom, width: clip.seconds * zoom - 1 }}
-                  title={`Scene ${clip.scene.scene_number}, shot ${clip.shot.shot_number}: ${clip.shot.title} (${clip.seconds}s)`}
-                  onClick={() => seek(clip.start)}
-                >
-                  <span>{clip.scene.scene_number}.{clip.shot.shot_number} {clip.shot.title}</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {clip.image && <img src={fileUrl(data, clip.image)} alt="" loading="lazy" />}
-                </button>
-              ))}
+              {cut.clips.map((clip) => {
+                const held = drag?.id === clip.shot.id ? drag : undefined;
+                const seconds = clip === trimming ? clip.seconds + ripple : clip.seconds;
+                const start = trimming && clip.start > trimming.start ? clip.start + ripple : clip.start;
+                return (
+                  <button
+                    key={clip.shot.id}
+                    className={`clip ${clip.video ? "filmed" : clip.image ? "boarded" : ""} ${clip === current ? "selected" : ""} ${held?.moved ? "held" : ""}`}
+                    style={{
+                      left: start * zoom, width: seconds * zoom - 1,
+                      transform: held?.moved && held.mode === "move" ? `translateX(${held.dx}px)` : undefined,
+                    }}
+                    title={`Scene ${clip.scene.scene_number}, shot ${clip.shot.shot_number}: ${clip.shot.title} (${clip.seconds}s). Drag to reorder, drag the right edge to trim.`}
+                    onPointerDown={(e) => press(e, clip)}
+                    onPointerMove={move}
+                    onPointerUp={() => release(clip)}
+                    onPointerCancel={() => setDrag(undefined)}
+                    onClick={() => {
+                      if (!dragged.current) seek(clip.start);
+                      dragged.current = false;
+                    }}
+                  >
+                    <span>{held?.mode === "trim" ? `${seconds}s ` : ""}{clip.scene.scene_number}.{clip.shot.shot_number} {clip.shot.title}</span>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {clip.image && <img src={fileUrl(data, clip.image)} alt="" loading="lazy" draggable={false} />}
+                    <i className="trim" aria-hidden />
+                  </button>
+                );
+              })}
             </div>
             {AUDIO_TRACKS.map(([kind]) => (
               <div className={`lane audio ${audible(mix, kind) ? "" : "off"}`} key={kind}>

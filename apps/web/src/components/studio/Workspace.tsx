@@ -2,14 +2,14 @@
 
 import {
   Box, Clapperboard, Download, FileText, FolderOpen, LayoutGrid, ListChecks,
-  Maximize2, Minimize2, Music, Settings2, Users, type LucideIcon,
+  Maximize2, Minimize2, Music, Settings2, Undo2, Users, type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { loadStudio, mediaUrl, request, type Media, type Studio } from "@/lib/api";
+import { loadStudio, mediaUrl, request, send, type Media, type Studio } from "@/lib/api";
 import { Audio } from "./audio";
 import { Brand, Engine } from "./chrome";
-import { buildCut, clipAt, FPS, framecode } from "./cut";
+import { buildCut, clipAt, FPS, framecode, type Clip } from "./cut";
 import { Guide } from "./guide";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
@@ -100,7 +100,64 @@ export default function Workspace({ projectId }: { projectId: string }) {
     [data, voices],
   );
   const cut = useMemo(() => studio && buildCut(studio), [studio]);
-  const total = cut?.total ?? 0;
+
+  // Timeline edits, newest last, each with the request that reverses it.
+  const history = useRef<{ label: string; undo: () => Promise<unknown> }[]>([]);
+  const [undoable, setUndoable] = useState(0);
+  const editing = useRef(false);
+
+  // One edit at a time, so a second one never starts from a stale timeline.
+  async function edit(work: () => Promise<boolean>) {
+    if (editing.current) return;
+    editing.current = true;
+    await work();
+    setUndoable(history.current.length);
+    editing.current = false;
+  }
+
+  const change = (label: string, apply: () => Promise<unknown>, undo: () => Promise<unknown>, done = label) =>
+    edit(async () => {
+      const ok = await act(apply, done);
+      if (ok) history.current.push({ label, undo });
+      return ok;
+    });
+
+  const undo = () =>
+    edit(async () => {
+      const last = history.current.pop();
+      return last ? act(last.undo, `Undone: ${last.label}`) : false;
+    });
+
+  const shotsPath = (clip: Clip) => `/projects/${projectId}/scenes/${clip.scene.id}/shots`;
+
+  function trim(clip: Clip, seconds: number) {
+    if (seconds === clip.seconds) return;
+    const path = `${shotsPath(clip)}/${clip.shot.id}`;
+    const label = `Shot ${clip.scene.scene_number}.${clip.shot.shot_number} set to ${seconds}s`;
+    // A generated take is at most 5 seconds; longer shots hold their last frame.
+    const note = seconds > 5 ? `${label}. It holds its last frame; a new take needs 5s or less.` : label;
+    void change(
+      label,
+      () => send(path, "PATCH", { duration_seconds: seconds }),
+      () => send(path, "PATCH", { duration_seconds: clip.shot.duration_seconds }),
+      note,
+    );
+  }
+
+  function reorder(clip: Clip, place: number) {
+    const before = cut?.clips.filter((c) => c.scene.id === clip.scene.id).map((c) => c.shot.id) ?? [];
+    const after = before.filter((id) => id !== clip.shot.id);
+    after.splice(Math.max(0, Math.min(place, after.length)), 0, clip.shot.id);
+    if (after.join() === before.join()) return;
+    const path = `${shotsPath(clip)}/reorder`;
+    void change(
+      `Moved ${clip.shot.title}`,
+      () => send(path, "POST", { shot_ids: after }),
+      () => send(path, "POST", { shot_ids: before }),
+    );
+  }
+
+    const total = cut?.total ?? 0;
   const position = Math.min(time, total);
 
   // The playhead advances with the clock while playing.
@@ -121,11 +178,22 @@ export default function Workspace({ projectId }: { projectId: string }) {
   }, [playing, total]);
 
   const seek = (value: number) => setTime(Math.max(0, Math.min(value, total)));
+  const keys = useRef({ undo, trim, reorder });
+  useEffect(() => {
+    keys.current = { undo, trim, reorder };
+  });
   useEffect(() => {
     function key(event: KeyboardEvent) {
       const target = event.target as HTMLElement;
       // Leave typing and the focused control's own keys alone.
-      if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, textarea, select, dialog, video, audio")) return;
+      if (event.altKey || target.closest("input, textarea, select, dialog, video, audio")) return;
+      if (event.ctrlKey || event.metaKey) {
+        if (event.key.toLowerCase() === "z" && !event.shiftKey) {
+          event.preventDefault();
+          void keys.current.undo();
+        }
+        return;
+      }
       if (event.key === " " && target.closest("button, a, summary")) return;
       const clips = cut?.clips ?? [];
       const now = Math.min(time, total);
@@ -148,6 +216,14 @@ export default function Workspace({ projectId }: { projectId: string }) {
         End: () => go(total),
         "?": () => setGuide(true),
       };
+      const selected = cut && clipAt(cut, now);
+      if (selected) {
+        const at = clips.filter((c) => c.scene.id === selected.scene.id).indexOf(selected);
+        actions["["] = () => keys.current.trim(selected, Math.max(1, selected.seconds - 1));
+        actions["]"] = () => keys.current.trim(selected, selected.seconds + 1);
+        actions[","] = () => keys.current.reorder(selected, at - 1);
+        actions["."] = () => keys.current.reorder(selected, at + 1);
+      }
       const action = actions[event.key];
       if (action) {
         event.preventDefault();
@@ -186,6 +262,9 @@ export default function Workspace({ projectId }: { projectId: string }) {
           <Brand />
           <h1>{studio.project.title}</h1>
           <span className="timecode" title="Planned runtime">{framecode(total)}</span>
+          <button className="refresh-button" disabled={!undoable} title="Undo the last timeline edit (Ctrl+Z)" onClick={() => void undo()}>
+            <Undo2 size={15} /> Undo
+          </button>
           <button className="refresh-button" onClick={() => setGuide(true)}>Guide</button>
           <Engine />
           {film && (
@@ -245,7 +324,7 @@ export default function Workspace({ projectId }: { projectId: string }) {
         <Player cut={cut} time={position} playing={playing} seek={seek} setPlaying={setPlaying} mix={mix} />
         <Inspector clip={clipAt(cut, position)} />
         <div className="splitter" role="separator" aria-label="Resize timeline" aria-orientation="horizontal" onPointerDown={resize} onPointerMove={resize} />
-        <Timeline cut={cut} time={position} seek={seek} mix={mix} setMix={setMix} />
+        <Timeline cut={cut} time={position} seek={seek} mix={mix} setMix={setMix} onTrim={trim} onMove={reorder} />
         {guide && <Guide onClose={() => setGuide(false)} />}
       </main>
     </StudioContext>

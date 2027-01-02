@@ -17,6 +17,12 @@ class ShotCreate(BaseModel):
     duration_seconds: int | None = Field(default=None, ge=1)
 
 
+class ShotReorder(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    shot_ids: list[str] = Field(min_length=1, max_length=2000)
+
+
 class ShotUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

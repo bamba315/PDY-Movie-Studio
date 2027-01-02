@@ -270,6 +270,10 @@ textarea[rows="26"] { padding: 18px 22px; }
 .clip.boarded { background: #c465e0; }
 .clip.filmed { background: #33c1d6; }
 .clip.selected { border: 2px solid #fff; z-index: 1; }
+.lane.video .clip { touch-action: none; cursor: grab; user-select: none; }
+.lane.video .clip.held { cursor: grabbing; z-index: 3; opacity: .85; }
+.clip .trim { position: absolute; top: 0; bottom: 0; right: 0; width: 7px; cursor: ew-resize; background: #0005; }
+.clip .trim:hover { background: #fff; }
 .sound span { position: relative; padding: 0 5px; font-weight: 650; }
 .sound.dialogue { background: #6fd36a; }
 .sound.sfx { background: #f08a3c; }
