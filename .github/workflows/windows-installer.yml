@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
 
@@ -72,12 +72,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Run the core AI setup for real
+      - name: Run the whole AI setup for real
         shell: powershell
         run: |
           $app = "$env:LOCALAPPDATA\Programs\PDY Movie Studio"
-          powershell -NoProfile -ExecutionPolicy Bypass -File "$app\bootstrap.ps1" -CoreOnly
+          $env:PDY_NO_PAUSE = "1"
+          $env:PIP_NO_CACHE_DIR = "1"
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$app\bootstrap.ps1"
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          $log = Get-Content "$env:LOCALAPPDATA\PDY Movie Studio\installer-bootstrap.log"
+          if ($log -match "These add-ons failed") { $log -match "WARNING|ERROR"; exit 1 }
           $python = "$env:LOCALAPPDATA\PDY Movie Studio\venv-wan\Scripts\python.exe"
           Push-Location "$app\Wan2.2"
           # GitHub's machine has no NVIDIA card, so stand in for the one call that needs it.
@@ -94,6 +98,30 @@ jobs:
           & $python -m huggingface_hub.commands.huggingface_cli download --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Load every add-on the way the app will
+        shell: powershell
+        run: |
+          $app = "$env:LOCALAPPDATA\Programs\PDY Movie Studio"
+          $data = "$env:LOCALAPPDATA\PDY Movie Studio"
+          $env:PYTHONUTF8 = "1"
+          $env:Path = "$env:Path;$env:LOCALAPPDATA\Microsoft\WinGet\Links;$([Environment]::GetEnvironmentVariable('Path', 'Machine'));$([Environment]::GetEnvironmentVariable('Path', 'User'))"
+          $broken = @()
+          function Check($venv, $folder, [string[]]$arguments) {
+            Push-Location "$app\$folder"
+            & "$data\$venv\Scripts\python.exe" @arguments | Out-Null
+            if ($LASTEXITCODE -ne 0) { $script:broken += "$venv $arguments" }
+            Pop-Location
+          }
+          Check venv-wan "" @("-m", "beat_this.cli", "--help")
+          Check venv-director "" @("-c", "import llama_cpp")
+          Check venv-musetalk MuseTalk @("-c", "import mmcv.ops, mmdet.apis, mmpose.apis, diffusers, transformers, librosa, imageio_ffmpeg")
+          Check venv-liveportrait LivePortrait @("inference.py", "--help")
+          Check venv-facefusion FaceFusion @("facefusion.py", "headless-run", "--help")
+          Check venv-facefusion FaceFusion @("-c", "import onnxruntime; from facefusion.core import pre_check; assert pre_check()")
+          Check venv-openvoice OpenVoice @("-c", "from openvoice.api import BaseSpeakerTTS, ToneColorConverter; from openvoice import se_extractor")
+          if (-not (Test-Path "$app\OpenCut\apps\web\node_modules")) { $broken += "OpenCut" }
+          if ($broken) { $broken; exit 1 }
+
       - uses: actions/upload-artifact@v4
         with:
           name: installer
@@ -107,5 +135,5 @@ jobs:
           gh release create "v0.1.${{ github.run_number }}-pipeline-installer"
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false
           --title "Pipeline app installer (fixed) ${{ github.run_number }}"
-          --notes "Fixes setup failures: AI tools now use Python 3.11, winget 'already installed' no longer stops setup, add-ons cannot block the app, and start errors are shown."
+          --notes "Fixes add-on setup: beat analysis, lip sync, face identity and cloned voices now install, and model downloads no longer crash. Install over the old version and keep existing data."
           installer/PDY-Movie-Studio-Setup.exe

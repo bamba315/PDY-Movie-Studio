@@ -25,7 +25,9 @@ function Wait-Url([string]$Url, [string]$Name) {
 try {
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
     $user = [Environment]::GetEnvironmentVariable("Path", "User")
-    $env:Path = "$env:Path;$machine;$user;$env:USERPROFILE\.bun\bin"
+    $env:Path = "$env:Path;$machine;$user;$env:USERPROFILE\.bun\bin;$env:LOCALAPPDATA\Microsoft\WinGet\Links"
+    # Model downloads print symbols that Windows' default code page cannot write.
+    $env:PYTHONUTF8 = "1"
 
     $node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
     if (-not $node) { throw "Node.js is not installed. Run the PDY Movie Studio installer again." }

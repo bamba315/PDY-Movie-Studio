@@ -5,6 +5,8 @@ param([switch]$CoreOnly)
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+# Python tools print symbols that Windows' default code page cannot write.
+$env:PYTHONUTF8 = "1"
 if ($env:PDY_SKIP_BOOTSTRAP) { exit 0 }
 
 $app = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -14,10 +16,11 @@ New-Item -ItemType Directory -Force $data | Out-Null
 Start-Transcript -Path $log -Force | Out-Null
 
 # Native programs do not stop a script by themselves when they fail.
+# No param() block on purpose: with one, PowerShell reads pip's -e as its own option.
 function Invoke-Checked {
-    param([string]$Program, [Parameter(ValueFromRemainingArguments = $true)]$Arguments)
-    & $Program @Arguments
-    if ($LASTEXITCODE -ne 0) { throw "Failed with exit code ${LASTEXITCODE}: $Program $Arguments" }
+    $program, $rest = $args
+    & $program @rest
+    if ($LASTEXITCODE -ne 0) { throw "Failed with exit code ${LASTEXITCODE}: $program $rest" }
 }
 
 # Pick up programs installed a moment ago without opening a new window.
@@ -65,6 +68,11 @@ function Get-Python([string]$Version) {
 # Returns the Python inside a virtual environment, creating it when needed.
 function New-Venv([string]$Name, [string]$Version) {
     $python = "$data\$Name\Scripts\python.exe"
+    # An earlier setup may have built it with a Python this tool cannot use.
+    if (Test-Path $python) {
+        $current = & $python -c "import sys; print('{}.{}'.format(*sys.version_info[:2]))"
+        if ("$current".Trim() -ne $Version) { Remove-Item -Recurse -Force "$data\$Name" }
+    }
     if (-not (Test-Path $python)) {
         $base = Get-Python $Version
         & $base -m venv "$data\$Name" | Out-Host
@@ -108,17 +116,30 @@ try {
             $python = New-Venv "venv-musetalk" "3.10"
             Invoke-Checked $python -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
             Invoke-Checked $python -m pip install -r "$app\MuseTalk\requirements.txt" "huggingface_hub[hf_xet]"
+            # Pose detection, which MuseTalk's requirements file leaves out.
+            # chumpy's old build script only works without build isolation.
+            Invoke-Checked $python -m pip install "setuptools<70" wheel
+            Invoke-Checked $python -m pip install --no-build-isolation chumpy==0.70
+            Invoke-Checked $python -m pip install mmengine mmcv==2.0.1 --find-links https://download.openmmlab.com/mmcv/dist/cu118/torch2.0/index.html
+            Invoke-Checked $python -m pip install mmdet==3.1.0 mmpose==1.1.0
         }
         Install-Addon "expression animation (LivePortrait)" {
             $python = New-Venv "venv-liveportrait" "3.10"
             Invoke-Checked $python -m pip install torch==2.0.1 torchvision==0.15.2 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cu118
             Invoke-Checked $python -m pip install -r "$app\LivePortrait\requirements.txt" "huggingface_hub[hf_xet]"
         }
+        # Face identity and voice cloning both call FFmpeg.
+        Install-Addon "FFmpeg" {
+            if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) { Install-Package "Gyan.FFmpeg" }
+            if (-not (Get-Command ffmpeg.exe -ErrorAction SilentlyContinue)) { throw "ffmpeg is still not available." }
+        }
         Install-Addon "character identity (FaceFusion)" {
-            $python = New-Venv "venv-facefusion" "3.11"
+            # FaceFusion refuses to run on anything older than 3.12.
+            $python = New-Venv "venv-facefusion" "3.12"
             Invoke-Checked $python -m pip install -r "$app\FaceFusion\requirements.txt"
-            Push-Location "$app\FaceFusion"
-            try { Invoke-Checked $python facefusion.py install onnxruntime-gpu } finally { Pop-Location }
+            # Swap the processor-only runtime for the NVIDIA one.
+            Invoke-Checked $python -m pip uninstall -y onnxruntime
+            Invoke-Checked $python -m pip install "onnxruntime-gpu[cuda,cudnn]==1.24.4"
         }
         Install-Addon "cloned voices (OpenVoice)" {
             $python = New-Venv "venv-openvoice" "3.10"
@@ -146,5 +167,5 @@ try {
 }
 Stop-Transcript | Out-Null
 # Keep the window open so the message can be read.
-if (($code -ne 0 -or $failed) -and -not $CoreOnly) { Read-Host "Press Enter to close" | Out-Null }
+if (($code -ne 0 -or $failed) -and -not $CoreOnly -and -not $env:PDY_NO_PAUSE) { Read-Host "Press Enter to close" | Out-Null }
 exit $code
