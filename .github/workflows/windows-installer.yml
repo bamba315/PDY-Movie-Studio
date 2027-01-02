@@ -137,6 +137,9 @@ jobs:
           Check venv-facefusion FaceFusion @("facefusion.py", "headless-run", "--help")
           Check venv-facefusion FaceFusion @("-c", "import onnxruntime; from facefusion.core import pre_check; assert pre_check()")
           Check venv-openvoice OpenVoice @("-c", "from openvoice.api import BaseSpeakerTTS, ToneColorConverter; from openvoice import se_extractor")
+          # Read audio through the newer library, the way voice cloning does.
+          ffmpeg -v error -y -f lavfi -i "sine=duration=2" "$env:RUNNER_TEMP\tone.wav"
+          Check venv-openvoice OpenVoice @("-c", "import sys; from faster_whisper.audio import decode_audio; assert len(decode_audio(sys.argv[1])) > 16000", "$env:RUNNER_TEMP\tone.wav")
           if (-not (Test-Path "$app\OpenCut\apps\web\node_modules")) { $broken += "OpenCut" }
           Get-ChildItem $data -Directory -Filter venv-* | ForEach-Object {
             $gb = (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum / 1GB

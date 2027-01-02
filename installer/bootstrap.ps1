@@ -149,8 +149,16 @@ try {
         Install-Addon "cloned voices (OpenVoice)" {
             $python = New-Venv "venv-openvoice" "3.10"
             Invoke-Checked $python -m pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-            Invoke-Checked $python -m pip install -r "$app\OpenVoice\requirements.txt"
-            Invoke-Checked $python -m pip install -e "$app\OpenVoice"
+            # Its speech recogniser pins an audio library (av 10) with no Windows build,
+            # so the recogniser goes in on its own with a newer one that works.
+            $wanted = "$data\openvoice-requirements.txt"
+            Get-Content "$app\OpenVoice\requirements.txt" | Where-Object { $_ -notmatch "^faster-whisper" } | Set-Content $wanted
+            # openai-whisper's build script needs an older setuptools.
+            Invoke-Checked $python -m pip install "setuptools<70" wheel
+            Invoke-Checked $python -m pip install --no-build-isolation openai-whisper==20250625
+            Invoke-Checked $python -m pip install -r $wanted av==12.3.0 "ctranslate2>=3.17,<4" "tokenizers>=0.13,<0.15" "huggingface_hub<1" "onnxruntime>=1.14,<2"
+            Invoke-Checked $python -m pip install --no-deps faster-whisper==0.9.0
+            Invoke-Checked $python -m pip install --no-deps -e "$app\OpenVoice"
         }
         Install-Addon "timeline editor (OpenCut)" {
             if (-not (Get-Command bun.exe -ErrorAction SilentlyContinue)) { Install-Package "Oven-sh.Bun" }
