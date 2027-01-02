@@ -1,0 +1,55 @@
+const assert = require("node:assert");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { test } = require("node:test");
+
+const { download, pullModel } = require("../setup");
+
+const body = Buffer.alloc(300000, 7);
+const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "pdy-"));
+
+async function serve(handler, work) {
+  const server = http.createServer(handler);
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    await work(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+test("a dropped download resumes where it stopped", async () => {
+  const ranges = [];
+  await serve((request, response) => {
+    ranges.push(request.headers.range);
+    const from = Number(/bytes=(\d+)-/.exec(request.headers.range || "")?.[1] || 0);
+    response.writeHead(from ? 206 : 200, { "Content-Length": body.length - from });
+    if (from) response.end(body.subarray(from));
+    else response.write(body.subarray(0, 100000), () => setTimeout(() => response.destroy(), 100));
+  }, async (url) => {
+    const target = path.join(folder(), "model.bin");
+    await download(url, target, { wait: 10 });
+    assert.ok(fs.readFileSync(target).equals(body));
+    assert.match(ranges[1], /^bytes=\d+-$/);
+  });
+});
+
+test("a refused download explains the licence and is not retried", async () => {
+  let calls = 0;
+  await serve((request, response) => {
+    calls += 1;
+    response.writeHead(401).end();
+  }, async (url) => {
+    await assert.rejects(download(url, path.join(folder(), "x"), { wait: 10 }), /licence/);
+    assert.equal(calls, 1);
+  });
+});
+
+test("a model pull that ends early is an error", async () => {
+  await serve((request, response) => response.end('{"status":"pulling"}\n'), async (url) => {
+    await assert.rejects(pullModel("m", { api: url }), /stopped early/);
+  });
+});

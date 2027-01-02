@@ -305,6 +305,10 @@ export function Jobs() {
   ]);
   if (!data.jobs.length) return <p className="section-description">No generation jobs yet.</p>;
   return (
+    <>
+    {data.jobs.some((j) => j.status === "failed" || j.status === "cancelled") && (
+      <button className="refresh-button" onClick={() => void act(() => send(base, "DELETE"), "Failed jobs deleted.")}>Delete all failed jobs</button>
+    )}
     <table className="jobs">
       <thead><tr><th>Job</th><th>For</th><th>Status</th><th>Details</th><th /></tr></thead>
       <tbody>
@@ -319,12 +323,16 @@ export function Jobs() {
                 <button className="text-button danger-text" onClick={() => void act(() => send(`${base}/${job.id}/cancel`, "POST"), "Job cancelled.")}>Cancel</button>
               )}
               {(job.status === "failed" || job.status === "cancelled") && (
-                <button className="text-button" onClick={() => void act(() => send(`${base}/${job.id}/retry`, "POST"), "Job queued again.")}>Retry</button>
+                <span className="row">
+                  <button className="text-button" onClick={() => void act(() => send(`${base}/${job.id}/retry`, "POST"), "Job queued again.")}>Retry</button>
+                  <button className="text-button danger-text" onClick={() => void act(() => send(`${base}/${job.id}`, "DELETE"), "Job deleted.")}>Delete</button>
+                </span>
               )}
             </td>
           </tr>
         ))}
       </tbody>
     </table>
+    </>
   );
 }

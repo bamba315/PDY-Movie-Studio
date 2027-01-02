@@ -1,53 +1,35 @@
 "use client";
 
-import { Music, Box } from "lucide-react";
+import { Box, Film, Image as ImageIcon, LayoutGrid, List, Music } from "lucide-react";
 import { useState } from "react";
 
-import { send, uploadFile, type Media } from "@/lib/api";
+import { uploadFile, type Media } from "@/lib/api";
 import { fileUrl } from "./cut";
 import { useStudio } from "./shared";
 
-const FILTERS = ["all", "image", "video", "audio"] as const;
+const FILTERS = ["all", "image", "video", "audio", "model"] as const;
+const ICONS = { image: ImageIcon, video: Film, audio: Music, model: Box };
 
-/** Every file in the production. Music added here plays under the whole film. */
-export function Library() {
+/** The bin: every file in the production. Music added here plays under the whole film. */
+export function Library({ selected, onSelect }: { selected?: string; onSelect: (media: Media) => void }) {
   const { data, act } = useStudio();
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const [open, setOpen] = useState<Media | null>(null);
-  const items = data.media.filter((m) => filter === "all" || m.kind === filter).reverse();
-  const shown = open && data.media.some((m) => m.id === open.id) ? open : null;
+  const [view, setView] = useState<"frames" | "list">("frames");
+  const [search, setSearch] = useState("");
+  const items = data.media
+    .filter((m) => (filter === "all" || m.kind === filter) && m.name.toLowerCase().includes(search.toLowerCase()))
+    .reverse();
 
   return (
     <>
-      <div className="segmented">
-        {FILTERS.map((name) => (
-          <button key={name} className={name === filter ? "active" : ""} aria-pressed={name === filter} onClick={() => setFilter(name)}>{name}</button>
-        ))}
-      </div>
-
-      {shown && (
-        <figure className="media-item viewer">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {shown.kind === "image" && <img src={fileUrl(data, shown)} alt={shown.name} />}
-          {shown.kind === "video" && <video src={fileUrl(data, shown)} controls autoPlay />}
-          {shown.kind === "audio" && <audio src={fileUrl(data, shown)} controls autoPlay />}
-          <figcaption>
-            <a href={fileUrl(data, shown)} target="_blank" rel="noreferrer">Open {shown.name}</a>
-            <button
-              className="text-button danger-text"
-              onClick={() => {
-                if (window.confirm(`Delete ${shown.name}?`)) {
-                  void act(() => send(`/projects/${data.project.id}/media/${shown.id}`, "DELETE"), "File deleted.");
-                }
-              }}
-            >Delete</button>
-          </figcaption>
-        </figure>
-      )}
-
-      <div className="thumbs">
-        <label className="thumb import">
-          <span aria-hidden="true">+</span>
+      <div className="bin-tools">
+        <select aria-label="Show" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          {FILTERS.map((name) => <option key={name} value={name}>{name === "all" ? "All files" : name}</option>)}
+        </select>
+        <input type="search" aria-label="Find in bin" placeholder="Find" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <button aria-label="Frame view" aria-pressed={view === "frames"} onClick={() => setView("frames")}><LayoutGrid size={14} /></button>
+        <button aria-label="List view" aria-pressed={view === "list"} onClick={() => setView("list")}><List size={14} /></button>
+        <label className="import">
           Import music
           <input
             type="file" accept=".wav,.mp3,.flac,.ogg,.m4a"
@@ -60,19 +42,42 @@ export function Library() {
             }}
           />
         </label>
-        {items.map((m) => (
-          <button className={`thumb ${shown?.id === m.id ? "selected" : ""}`} key={m.id} onClick={() => setOpen(m)}>
-            <span className="picture">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {m.kind === "image" && <img src={fileUrl(data, m)} alt="" loading="lazy" />}
-              {m.kind === "video" && <video src={fileUrl(data, m)} preload="metadata" muted />}
-              {m.kind === "audio" && <Music size={26} />}
-              {m.kind === "model" && <Box size={26} />}
-            </span>
-            {m.name}
-          </button>
-        ))}
       </div>
+
+      {!items.length && <p className="hint">No files yet. Generate a shot or import music.</p>}
+      {view === "frames" ? (
+        <div className="thumbs">
+          {items.map((m) => (
+            <button className={`thumb ${selected === m.id ? "selected" : ""}`} key={m.id} title={m.name} onClick={() => onSelect(m)}>
+              <span className="picture">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {m.kind === "image" && <img src={fileUrl(data, m)} alt="" loading="lazy" />}
+                {m.kind === "video" && <video src={fileUrl(data, m)} preload="metadata" muted />}
+                {m.kind === "audio" && <Music size={22} />}
+                {m.kind === "model" && <Box size={22} />}
+              </span>
+              {m.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <table className="bin-list">
+          <thead><tr><th>Name</th><th>Type</th><th>Size</th><th>Created</th></tr></thead>
+          <tbody>
+            {items.map((m) => {
+              const Icon = ICONS[m.kind];
+              return (
+                <tr key={m.id} className={selected === m.id ? "selected" : ""}>
+                  <td><button onClick={() => onSelect(m)}><Icon size={13} /> {m.name}</button></td>
+                  <td>{m.kind}</td>
+                  <td>{(m.size_bytes / 1e6).toFixed(1)} MB</td>
+                  <td>{new Date(m.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }

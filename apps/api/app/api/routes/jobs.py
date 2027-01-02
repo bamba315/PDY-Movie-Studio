@@ -165,3 +165,23 @@ def retry_job(project_id: str, job_id: str):
     if job is None:
         raise HTTPException(status_code=409, detail="This job is already queued or running")
     return job
+
+
+@router.delete("/{project_id}/jobs/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_job(project_id: str, job_id: str):
+    with get_connection() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if require_job(connection, project_id, job_id)["status"] not in ("failed", "cancelled"):
+            raise HTTPException(status_code=409, detail="Only failed or cancelled jobs can be deleted")
+        connection.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
+
+
+@router.delete("/{project_id}/jobs")
+def clear_failed_jobs(project_id: str):
+    with get_connection() as connection:
+        require_project(connection, project_id)
+        deleted = connection.execute(
+            "DELETE FROM jobs WHERE project_id = ? AND status IN ('failed', 'cancelled')",
+            (project_id,),
+        ).rowcount
+    return {"deleted": deleted}

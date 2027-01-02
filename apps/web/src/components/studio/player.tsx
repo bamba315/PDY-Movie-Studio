@@ -3,8 +3,9 @@
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-import { clipAt, fileUrl, timecode, type Cut } from "./cut";
+import { clipAt, fileUrl, framecode, type Cut } from "./cut";
 import { useStudio } from "./shared";
+import { audible, type Mix } from "./timeline";
 
 /** Keep a media element at the timeline position and in the same play state. */
 function useFollow(position: number, playing: boolean) {
@@ -19,9 +20,9 @@ function useFollow(position: number, playing: boolean) {
   return ref;
 }
 
-function Video({ src, position, playing }: { src: string; position: number; playing: boolean }) {
+function Video({ src, position, playing, muted }: { src: string; position: number; playing: boolean; muted: boolean }) {
   const ref = useFollow(position, playing);
-  return <video ref={ref} src={src} playsInline preload="auto" />;
+  return <video ref={ref} src={src} muted={muted} playsInline preload="auto" />;
 }
 
 function Sound({ src, position, playing, volume }: { src: string; position: number; playing: boolean; volume: number }) {
@@ -32,23 +33,24 @@ function Sound({ src, position, playing, volume }: { src: string; position: numb
   return <audio ref={ref} src={src} preload="auto" />;
 }
 
-export function Player({ cut, time, playing, seek, setPlaying }: {
-  cut: Cut; time: number; playing: boolean; seek: (time: number) => void; setPlaying: (playing: boolean) => void;
+export function Player({ cut, time, playing, seek, setPlaying, mix }: {
+  mix: Mix; cut: Cut; time: number; playing: boolean; seek: (time: number) => void; setPlaying: (playing: boolean) => void;
 }) {
   const { data } = useStudio();
   const clip = clipAt(cut, time);
   const index = clip ? cut.clips.indexOf(clip) : -1;
   // A clip that speaks its own line replaces the separate voice track.
   const talks = clip?.video?.name.includes("ltxtalk");
-  const audible = cut.sounds.filter((s) =>
-    s.media && time >= s.start && time < s.start + s.seconds &&
+  const sounding = cut.sounds.filter((s) =>
+    s.media && audible(mix, s.track) && time >= s.start && time < s.start + s.seconds &&
     !(talks && s.track === "dialogue" && s.start >= clip!.start && s.start < clip!.start + clip!.seconds));
 
   return (
-    <section className="player" aria-label="Preview">
+    <section className="monitor player" aria-label="Record monitor">
+      <header className="window-title">Record {clip && <span>{clip.scene.scene_number}.{clip.shot.shot_number} {clip.shot.title}</span>}</header>
       <div className="screen">
         {clip?.video ? (
-          <Video key={clip.video.id} src={fileUrl(data, clip.video)} position={time - clip.start} playing={playing} />
+          <Video key={clip.video.id} src={fileUrl(data, clip.video)} position={time - clip.start} playing={playing} muted={!audible(mix, "video")} />
         ) : clip?.image ? (
           // Files come from the local API, so next/image optimisation does not apply.
           // eslint-disable-next-line @next/next/no-img-element
@@ -56,7 +58,7 @@ export function Player({ cut, time, playing, seek, setPlaying }: {
         ) : (
           <p>{clip ? clip.shot.title : "Add scenes and shots, or describe your film on the home page."}</p>
         )}
-        {audible.map((s) => (
+        {sounding.map((s) => (
           <Sound key={s.media!.id} src={fileUrl(data, s.media!)} position={time - s.start} playing={playing} volume={s.volume} />
         ))}
       </div>
@@ -78,7 +80,7 @@ export function Player({ cut, time, playing, seek, setPlaying }: {
           aria-label="Next shot" disabled={index < 0 || index >= cut.clips.length - 1}
           onClick={() => seek(cut.clips[index + 1].start)}
         ><SkipForward size={17} /></button>
-        <span className="clock"><b>{timecode(time)}</b> / {timecode(cut.total)}</span>
+        <span className="clock"><b>{framecode(time)}</b> / {framecode(cut.total)}</span>
       </div>
     </section>
   );

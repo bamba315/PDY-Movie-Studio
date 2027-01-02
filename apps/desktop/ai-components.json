@@ -1,0 +1,175 @@
+[
+  {
+    "id": "speech",
+    "name": "Speech voices (Kokoro)",
+    "gb": 0.4,
+    "licence": "Apache 2.0",
+    "recommended": true
+  },
+  {
+    "id": "story",
+    "name": "Story writer (Ollama and gemma4:12b)",
+    "gb": 9,
+    "licence": "Ollama: MIT. Gemma: its own terms",
+    "recommended": true
+  },
+  {
+    "id": "comfyui",
+    "name": "ComfyUI, which runs the picture and sound models",
+    "gb": 8,
+    "licence": "GPL 3.0",
+    "recommended": true,
+    "gpu": true
+  },
+  {
+    "id": "images",
+    "name": "Images, consistent characters and 1080p sharpening",
+    "gb": 25.2,
+    "licence": "Apache 2.0; Real-ESRGAN: BSD",
+    "recommended": true,
+    "gpu": true,
+    "files": [
+      {
+        "folder": "diffusion_models",
+        "name": "z_image_turbo_bf16.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "qwen_3_4b.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "ae.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors"
+      },
+      {
+        "folder": "diffusion_models",
+        "name": "flux-2-klein-4b-fp8.safetensors",
+        "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8/resolve/main/flux-2-klein-4b-fp8.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "flux2-vae.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors"
+      },
+      {
+        "folder": "upscale_models",
+        "name": "RealESRGAN_x2plus.pth",
+        "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
+      }
+    ]
+  },
+  {
+    "id": "wan",
+    "name": "Video without sound (Wan 2.2)",
+    "gb": 18.2,
+    "licence": "Apache 2.0",
+    "recommended": true,
+    "gpu": true,
+    "files": [
+      {
+        "folder": "diffusion_models",
+        "name": "wan2.2_ti2v_5B_fp16.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Wan_2.1_ComfyUI_repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "wan2.2_vae.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors"
+      }
+    ]
+  },
+  {
+    "id": "music",
+    "name": "Music (ACE-Step 1.5)",
+    "gb": 14.7,
+    "licence": "MIT",
+    "recommended": true,
+    "gpu": true,
+    "files": [
+      {
+        "folder": "diffusion_models",
+        "name": "acestep_v1.5_turbo.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files/diffusion_models/acestep_v1.5_turbo.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "qwen_0.6b_ace15.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files/text_encoders/qwen_0.6b_ace15.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "qwen_4b_ace15.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files/text_encoders/qwen_4b_ace15.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "ace_1.5_vae.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/ace_step_1.5_ComfyUI_files/resolve/main/split_files/vae/ace_1.5_vae.safetensors"
+      }
+    ]
+  },
+  {
+    "id": "sfx",
+    "name": "Sound effects and ambience (Stable Audio 3)",
+    "gb": 10.5,
+    "licence": "Stability AI Community License: register with Stability; free under US$1M revenue",
+    "recommended": false,
+    "gpu": true,
+    "files": [
+      {
+        "folder": "checkpoints",
+        "name": "stable_audio_3_medium.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/stable-audio-3/resolve/main/checkpoints/stable_audio_3_medium.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "t5gemma_b_b_ul2.safetensors",
+        "url": "https://huggingface.co/Comfy-Org/stable-audio-3/resolve/main/text_encoders/t5gemma_b_b_ul2.safetensors"
+      }
+    ]
+  },
+  {
+    "id": "ltx",
+    "name": "Video with sound (LTX-2.5), needs a large graphics card",
+    "gb": 39.8,
+    "licence": "LTX-2.x Community License: free under US$10M revenue",
+    "recommended": false,
+    "gpu": true,
+    "gated": "https://huggingface.co/Lightricks/LTX-2.5",
+    "files": [
+      {
+        "folder": "diffusion_models",
+        "name": "ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"
+      },
+      {
+        "folder": "text_encoders",
+        "name": "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "ltx-2.5-video-vae-bf16.safetensors",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/vae/ltx-2.5-video-vae-bf16.safetensors"
+      },
+      {
+        "folder": "vae",
+        "name": "ltx-2.5-audio-vae-bf16.safetensors",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/vae/ltx-2.5-audio-vae-bf16.safetensors"
+      },
+      {
+        "folder": "latent_upscale_models",
+        "name": "ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+        "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
+      }
+    ]
+  }
+]

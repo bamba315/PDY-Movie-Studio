@@ -90,12 +90,23 @@ jobs:
 
       - name: Build the installer
         working-directory: apps/desktop
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           npm ci
+          npm test
+          node test/check-links.js
+          mkdir -p resources/bin && cp node_modules/7zip-bin/win/x64/7za.exe resources/bin/
           npm version "0.1.${{ github.run_number }}" --no-git-tag-version
           npx electron-builder --win --publish never
+
+      - name: Unpack the real ComfyUI download the way the setup window does
+        if: github.ref != 'refs/heads/main'
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          node -e 'require("./setup").installComfyUI(process.env.RUNNER_TEMP + "/ai", require("path").resolve("resources/bin/7za.exe"), {}).then(console.log, (e) => { console.error(e); process.exit(1); })'
 
       # One command creates the release with every file. electron-builder's own
       # publishing creates it from two uploads at once, which GitHub rejects.

@@ -62,6 +62,14 @@ export function buildCut(data: Data) {
 
 export type Cut = ReturnType<typeof buildCut>;
 
+export const FPS = 24;
+
+/** Editor timecode: hours, minutes, seconds, frames. */
+export function framecode(seconds: number) {
+  const frames = Math.floor(seconds * FPS + 1e-6) % FPS;
+  return `${timecode(seconds)}:${String(frames).padStart(2, "0")}`;
+}
+
 export function clipAt(cut: Cut, time: number) {
   return cut.clips.find((c) => time < c.start + c.seconds) ?? cut.clips.at(-1);
 }

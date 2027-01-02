@@ -6,12 +6,12 @@ const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
-const { Readable } = require("node:stream");
-const { pipeline } = require("node:stream/promises");
+
+const setup = require("./setup");
+const COMPONENTS = require("./ai-components.json");
 
 const REPO = { owner: "bamba315", repo: "PDY-Movie-Studio" };
 const SPEECH_FILES = ["kokoro-v1.0.onnx", "voices-v1.0.bin"];
-const SPEECH_URL = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/";
 const exe = process.platform === "win32" ? ".exe" : "";
 
 const children = [];
@@ -130,24 +130,6 @@ async function chooseComfyFolder() {
   await dialog.showMessageBox(window, { message: "Saved. Restart the app to start ComfyUI with it." });
 }
 
-async function downloadSpeech() {
-  const folder = path.join(dataDir(), "models");
-  try {
-    for (const [index, file] of SPEECH_FILES.entries()) {
-      window.setProgressBar((index + 0.5) / SPEECH_FILES.length);
-      const response = await fetch(SPEECH_URL + file);
-      if (!response.ok) throw new Error(`Download failed (${response.status})`);
-      const partial = path.join(folder, `${file}.part`);
-      await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(partial));
-      fs.renameSync(partial, path.join(folder, file));
-    }
-    await dialog.showMessageBox(window, { message: "Speech model installed. Reload a production to see the voices." });
-  } catch (error) {
-    dialog.showErrorBox("Speech model", error.message);
-  } finally {
-    window.setProgressBar(-1);
-  }
-}
 
 // ---- Updates ---------------------------------------------------------------
 
@@ -178,12 +160,9 @@ ipcMain.handle("save-token", (event, token) => {
 
 function checkForUpdates(byUser = false) {
   if (!app.isPackaged) return;
+  // A token is only needed while the repository is private.
   const token = savedToken();
-  if (!token) {
-    if (byUser) askForToken();
-    return;
-  }
-  autoUpdater.setFeedURL({ provider: "github", ...REPO, private: true, token });
+  autoUpdater.setFeedURL({ provider: "github", ...REPO, private: Boolean(token), ...(token && { token }) });
   autoUpdater
     .checkForUpdates()
     .then((result) => {
@@ -212,7 +191,7 @@ async function jobsRunning() {
 // A downloaded update installs when the app closes. Offer to do it now, but
 // never interrupt generation work.
 autoUpdater.on("update-downloaded", async (info) => {
-  if (await jobsRunning()) return;
+  if (setupAbort || (await jobsRunning())) return;
   const { response } = await dialog.showMessageBox(window, {
     message: `Version ${info.version} is ready.`,
     detail: "Restart now to install it, or it installs when you next close the app.",
@@ -226,6 +205,138 @@ autoUpdater.on("update-downloaded", async (info) => {
   }
 });
 
+// ---- AI tools setup --------------------------------------------------------
+
+let setupWindow = null;
+let setupAbort = null;
+
+const aiRoot = () => readSettings().aiFolder || path.join(app.getPath("home"), "PDY-AI");
+const comfyFolder = () => readSettings().comfyFolder || path.join(aiRoot(), "ComfyUI_windows_portable");
+
+function openSetup() {
+  writeSettings({ setupSeen: true });
+  if (setupWindow) return setupWindow.focus();
+  setupWindow = new BrowserWindow({
+    parent: window, width: 720, height: 760, autoHideMenuBar: true, backgroundColor: "#1c1c1e",
+    title: "Set up AI tools", webPreferences: { preload: path.join(__dirname, "preload.js") },
+  });
+  setupWindow.loadFile(path.join(__dirname, "setup.html"));
+  setupWindow.on("closed", () => {
+    setupAbort?.abort();
+    setupWindow = null;
+  });
+}
+
+function detectGpu() {
+  const result = spawnSync("nvidia-smi", ["--query-gpu=name,memory.total", "--format=csv,noheader,nounits"], { encoding: "utf8", windowsHide: true });
+  if (result.status !== 0) return null;
+  const [name, memory] = result.stdout.split("\n")[0].split(",");
+  return { name: name.trim(), gb: Math.round(Number(memory) / 1024) };
+}
+
+function freeGb(folder) {
+  let existing = folder;
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) existing = path.dirname(existing);
+  const stats = fs.statfsSync(existing);
+  return Math.floor((stats.bavail * stats.bsize) / 1e9);
+}
+
+const setupState = () => ({
+  components: COMPONENTS.map(({ files, ...rest }) => rest),
+  gpu: detectGpu(),
+  folder: aiRoot(),
+  freeGb: freeGb(aiRoot()),
+});
+
+ipcMain.handle("setup-state", setupState);
+
+ipcMain.handle("setup-folder", async () => {
+  const result = await dialog.showOpenDialog(setupWindow, { title: "Where should the AI tools go?", properties: ["openDirectory", "createDirectory"] });
+  if (!result.canceled) writeSettings({ aiFolder: path.join(result.filePaths[0], "PDY-AI") });
+  return setupState();
+});
+
+ipcMain.handle("setup-licence", (event, id) => {
+  const item = COMPONENTS.find((c) => c.id === id);
+  if (item?.gated) shell.openExternal(item.gated);
+});
+
+ipcMain.handle("setup-cancel", () => setupAbort?.abort());
+
+/** Installs the chosen parts one after another behind a single progress bar. */
+ipcMain.handle("setup-start", async (event, { ids, token }) => {
+  if (setupAbort) throw new Error("Setup is already running");
+  setupAbort = new AbortController();
+  const { signal } = setupAbort;
+  const chosen = COMPONENTS.filter((c) => ids.includes(c.id) || (c.id === "comfyui" && COMPONENTS.some((d) => d.files && ids.includes(d.id))));
+  const total = chosen.reduce((sum, c) => sum + c.gb, 0);
+  let finished = 0;
+  let shown = 0;
+  let current = null;
+  const failed = [];
+  const report = (fraction, detail) => {
+    const now = Date.now();
+    if (now - shown < 200 && fraction < 1) return;
+    shown = now;
+    if (!event.sender.isDestroyed()) {
+      event.sender.send("setup-progress", {
+        percent: total ? ((finished + current.gb * Math.min(fraction, 1)) / total) * 100 : 0,
+        name: current.name, detail,
+      });
+    }
+  };
+  const transfer = (label) => (received, size) =>
+    report(size ? received / size : 0, `${label}: ${(received / 1e9).toFixed(2)} of ${(size / 1e9).toFixed(2)} GB`);
+
+  try {
+    const root = aiRoot();
+    fs.mkdirSync(root, { recursive: true });
+    for (current of chosen) {
+      signal.throwIfAborted();
+      report(0, "Starting");
+      const common = { signal, token, onStatus: (text) => report(0.99, text) };
+      try {
+        if (current.id === "speech") {
+          for (const [index, name] of SPEECH_FILES.entries()) {
+            await setup.download(`https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/${name}`,
+              path.join(dataDir(), "models", name), { ...common, onProgress: (r, s) => report((index + (s ? r / s : 0)) / SPEECH_FILES.length, name) });
+          }
+        } else if (current.id === "story") {
+          await setup.installStoryWriter(root, "gemma4:12b", { ...common, onProgress: transfer("Story model") });
+        } else if (current.id === "comfyui") {
+          if (!fs.existsSync(path.join(comfyFolder(), "python_embeded", "python.exe"))) {
+            const folder = await setup.installComfyUI(root, resource("bin", `7za${exe}`), { ...common, onProgress: transfer("ComfyUI") });
+            writeSettings({ comfyFolder: folder });
+          } else {
+            writeSettings({ comfyFolder: comfyFolder() });
+          }
+        } else {
+          const models = path.join(comfyFolder(), "ComfyUI", "models");
+          for (const [index, file] of current.files.entries()) {
+            await setup.download(file.url, path.join(models, file.folder, file.name), {
+              ...common,
+              onProgress: (r, s) => report((index + (s ? r / s : 0)) / current.files.length,
+                `File ${index + 1} of ${current.files.length}: ${(r / 1e9).toFixed(2)} of ${(s / 1e9).toFixed(2)} GB`),
+            });
+          }
+        }
+      } catch (error) {
+        if (signal.aborted) throw error;
+        failed.push(`${current.name}: ${error.message}`);
+        // Models have nowhere to go without ComfyUI.
+        if (current.id === "comfyui") break;
+      }
+      finished += current.gb;
+    }
+    if (readSettings().comfyFolder && !children.some((c) => c.spawnargs.some((a) => a.includes("main.py")) && c.exitCode === null)) startComfyUI();
+    return { failed };
+  } catch (error) {
+    return { failed, cancelled: signal.aborted, error: signal.aborted ? null : error.message };
+  } finally {
+    setupAbort = null;
+  }
+});
+
 // ---- Window ----------------------------------------------------------------
 
 function buildMenu() {
@@ -235,7 +346,7 @@ function buildMenu() {
       submenu: [
         { label: "Open data folder", click: () => shell.openPath(home()) },
         { label: "Choose ComfyUI folder…", click: chooseComfyFolder },
-        { label: "Download speech model (350 MB)", click: downloadSpeech },
+        { label: "Set up AI tools…", click: openSetup },
         { type: "separator" },
         { role: "quit" },
       ],
@@ -266,8 +377,8 @@ async function main() {
   });
   await window.loadURL(baseUrl);
 
-  if (app.isPackaged && !savedToken()) askForToken();
-  else checkForUpdates();
+  checkForUpdates();
+  if (app.isPackaged && !readSettings().setupSeen) openSetup();
   setInterval(checkForUpdates, 30 * 60 * 1000);
 }
 

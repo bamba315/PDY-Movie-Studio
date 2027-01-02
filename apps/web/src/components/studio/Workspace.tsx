@@ -6,16 +6,18 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { loadStudio, mediaUrl, request, type Studio } from "@/lib/api";
+import { loadStudio, mediaUrl, request, type Media, type Studio } from "@/lib/api";
 import { Audio } from "./audio";
 import { Brand, Engine } from "./chrome";
-import { buildCut, clipAt, timecode } from "./cut";
+import { buildCut, clipAt, FPS, framecode } from "./cut";
+import { Guide } from "./guide";
 import { Inspector } from "./inspector";
 import { Library } from "./library";
+import { Source } from "./monitor";
 import { Assets, Characters, Jobs, Overview, Scenes, Screenplay, Storyboard } from "./panels";
 import { Player } from "./player";
 import { GenerateButton, StudioContext } from "./shared";
-import { Timeline } from "./timeline";
+import { Timeline, type Mix } from "./timeline";
 
 const TABS = [
   ["Media", FolderOpen], ["Script", FileText], ["Scenes", Clapperboard], ["Cast", Users], ["Assets", Box],
@@ -35,6 +37,11 @@ export default function Workspace({ projectId }: { projectId: string }) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [wide, setWide] = useState(false);
+  const [source, setSource] = useState<Media>();
+  const [mix, setMix] = useState<Mix>({ muted: [], solo: [] });
+  const [guide, setGuide] = useState(false);
+  // Height of the timeline window; drag the bar above it to resize.
+  const [height, setHeight] = useState(330);
 
   const reload = useCallback(async () => {
     setData(await loadStudio(projectId));
@@ -114,6 +121,49 @@ export default function Workspace({ projectId }: { projectId: string }) {
   }, [playing, total]);
 
   const seek = (value: number) => setTime(Math.max(0, Math.min(value, total)));
+  useEffect(() => {
+    function key(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      // Leave typing and the focused control's own keys alone.
+      if (event.ctrlKey || event.metaKey || event.altKey || target.closest("input, textarea, select, dialog, video, audio")) return;
+      if (event.key === " " && target.closest("button, a, summary")) return;
+      const clips = cut?.clips ?? [];
+      const now = Math.min(time, total);
+      const index = clips.findLastIndex((c) => c.start <= now + 0.001);
+      const go = (value: number) => setTime(Math.max(0, Math.min(value, total)));
+      const play = () => {
+        if (now >= total) go(0);
+        setPlaying(true);
+      };
+      const actions: Record<string, () => void> = {
+        " ": () => (playing ? setPlaying(false) : play()),
+        k: () => (playing ? setPlaying(false) : play()),
+        l: play,
+        j: () => go(now - 5),
+        ArrowLeft: () => { setPlaying(false); go(now - 1 / FPS); },
+        ArrowRight: () => { setPlaying(false); go(now + 1 / FPS); },
+        ArrowUp: () => go(clips[Math.max(0, index - 1)]?.start ?? 0),
+        ArrowDown: () => go(clips[index + 1]?.start ?? total),
+        Home: () => go(0),
+        End: () => go(total),
+        "?": () => setGuide(true),
+      };
+      const action = actions[event.key];
+      if (action) {
+        event.preventDefault();
+        action();
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [cut, total, time, playing]);
+
+  function resize(event: React.PointerEvent<HTMLDivElement>) {
+    if (event.type === "pointerdown") event.currentTarget.setPointerCapture(event.pointerId);
+    else if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    setHeight(Math.max(180, Math.min(window.innerHeight - 320, window.innerHeight - event.clientY)));
+  }
+
   const active = data?.jobs.filter((j) => j.status === "queued" || j.status === "running").length ?? 0;
   const story = data?.jobs.find((j) => j.type === "story");
   const film = data?.media.filter((m) => m.owner_type === "project" && m.kind === "video").at(-1);
@@ -131,11 +181,12 @@ export default function Workspace({ projectId }: { projectId: string }) {
 
   return (
     <StudioContext value={{ data: studio, act }}>
-      <main className={`editor ${expanded ? "expanded" : ""}`}>
+      <main className={`editor ${expanded ? "expanded" : ""}`} style={{ "--timeline": `${height}px` } as React.CSSProperties}>
         <header className="appbar">
           <Brand />
           <h1>{studio.project.title}</h1>
-          <span className="timecode" title="Planned runtime">{timecode(total)}</span>
+          <span className="timecode" title="Planned runtime">{framecode(total)}</span>
+          <button className="refresh-button" onClick={() => setGuide(true)}>Guide</button>
           <Engine />
           {film && (
             <a className="refresh-button" href={mediaUrl(projectId, film.id)} target="_blank" rel="noreferrer">
@@ -158,6 +209,7 @@ export default function Workspace({ projectId }: { projectId: string }) {
         </div>
 
         <section className="browser">
+          <header className="window-title">Bin <span>{studio.project.title}</span></header>
           <nav className="tooltabs" aria-label="Tools">
             {TABS.map(([name, Icon]) => (
               <button key={name} className={name === tab ? "active" : ""} aria-current={name === tab} onClick={() => {
@@ -176,7 +228,7 @@ export default function Workspace({ projectId }: { projectId: string }) {
             </button>
           </nav>
           <div className="panel">
-            {tab === "Media" && <Library />}
+            {tab === "Media" && <Library selected={source?.id} onSelect={setSource} />}
             {/* Kept mounted so unsaved screenplay text survives switching tabs. */}
             <div hidden={tab !== "Script"}><Screenplay key={scriptVersion} initial={screenplay} /></div>
             {tab === "Scenes" && <Scenes />}
@@ -189,9 +241,12 @@ export default function Workspace({ projectId }: { projectId: string }) {
           </div>
         </section>
 
-        <Player cut={cut} time={position} playing={playing} seek={seek} setPlaying={setPlaying} />
+        <Source media={source} />
+        <Player cut={cut} time={position} playing={playing} seek={seek} setPlaying={setPlaying} mix={mix} />
         <Inspector clip={clipAt(cut, position)} />
-        <Timeline cut={cut} time={position} seek={seek} />
+        <div className="splitter" role="separator" aria-label="Resize timeline" aria-orientation="horizontal" onPointerDown={resize} onPointerMove={resize} />
+        <Timeline cut={cut} time={position} seek={seek} mix={mix} setMix={setMix} />
+        {guide && <Guide onClose={() => setGuide(false)} />}
       </main>
     </StudioContext>
   );
