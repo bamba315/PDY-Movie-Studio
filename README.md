@@ -151,3 +151,12 @@ The database and media are in `apps/api/data`. Back up that folder.
 Installer, automatic updates and releases: see [apps/desktop/README.md](apps/desktop/README.md).
 The packaged app includes FFmpeg (GPL) and the espeak-ng speech library (GPL);
 review those licences before giving the installer to anyone else.
+
+## Setting up the AI tools
+
+The desktop app opens **Set up AI tools** on first start (also under the Studio
+menu). It downloads the speech voices, Ollama and its story model, ComfyUI and
+the chosen models, with one progress bar, resuming interrupted downloads.
+LTX-2.5 is licence-gated and needs your own Hugging Face token.
+
+Press `?` in the editor for the guide and keyboard shortcuts.

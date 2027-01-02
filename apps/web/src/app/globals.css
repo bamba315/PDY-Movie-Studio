@@ -80,7 +80,7 @@ h1, h2, h3 { font-stretch: 118%; font-weight: 650; line-height: 1.2; margin: 0; 
 .project-form label { display: grid; gap: 5px; align-content: start; font-size: 12px; color: var(--muted); }
 .project-form label:has(textarea), .project-form .row { grid-column: 1 / -1; }
 .project-form .row { margin-top: 0; }
-input:not([type="checkbox"]):not([type="file"]), textarea, select {
+input:not([type="checkbox"]):not([type="file"]):not([type="range"]), textarea, select {
   width: 100%; background: #0b0c0d; color: var(--text); border: 1px solid var(--line); border-radius: 3px; padding: 9px 11px; resize: vertical;
 }
 input:focus, textarea:focus, select:focus { border-color: var(--tally); outline: none; }
@@ -179,7 +179,7 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 .editor .project-card, .editor .project-form { background: #313134; border-radius: 3px; }
 .editor .panel .project-form { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); padding: 12px; }
 .editor .project-card .project-form, .editor .inspector .project-form { background: none; }
-.editor input:not([type="checkbox"]):not([type="file"]), .editor textarea, .editor select { background: #161617; border-color: #47474b; padding: 4px 8px; }
+.editor input:not([type="checkbox"]):not([type="file"]):not([type="range"]), .editor textarea, .editor select { background: #161617; border-color: #47474b; padding: 4px 8px; }
 .editor .refresh-button { padding: 5px 11px; background: #3d3d41; border-color: #515156; }
 .editor.expanded .browser { grid-column: 1 / -1; }
 .editor.expanded .monitor, .editor.expanded .inspector { display: none; }

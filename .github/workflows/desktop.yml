@@ -119,7 +119,7 @@ jobs:
         run: |
           version="0.1.${{ github.run_number }}"
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "PDY Movie Studio $version" --generate-notes \
+            --title "PDY Movie Studio $version" --generate-notes --latest \
             PDY-Movie-Studio-Setup-$version.exe PDY-Movie-Studio-Setup-$version.exe.blockmap latest.yml
 
       - name: Keep the installer for testing
