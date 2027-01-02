@@ -275,15 +275,17 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
   const total = chosen.reduce((sum, c) => sum + c.gb, 0);
   let finished = 0;
   let shown = 0;
+  let reached = 0; // How far the current part has got; the bar never moves back within it.
   let current = null;
   const failed = [];
   const report = (fraction, detail) => {
     const now = Date.now();
     if (now - shown < 200 && fraction < 1) return;
     shown = now;
+    reached = Math.max(reached, Math.min(fraction, 1));
     if (!event.sender.isDestroyed()) {
       event.sender.send("setup-progress", {
-        percent: total ? ((finished + current.gb * Math.min(fraction, 1)) / total) * 100 : 0,
+        percent: total ? ((finished + current.gb * reached) / total) * 100 : 0,
         name: current.name, detail,
       });
     }
@@ -296,8 +298,10 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
     fs.mkdirSync(root, { recursive: true });
     for (current of chosen) {
       signal.throwIfAborted();
+      reached = 0;
       report(0, "Starting");
-      const common = { signal, token, onStatus: (text) => report(0.99, text) };
+      // A status message says what is happening, not how far along it is.
+      const common = { signal, token, onStatus: (text) => report(reached, text) };
       try {
         if (current.id === "speech") {
           for (const [index, name] of SPEECH_FILES.entries()) {
@@ -316,7 +320,7 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
         } else if (current.tool) {
           await setup.installTool(root, current, {
             ...common, uv: resource("bin", `uv${exe}`), sevenZip: resource("bin", `7za${exe}`),
-            onStatus: (text) => report(0.5, text),
+            onStatus: (text) => report(reached, text),
           });
         } else {
           const models = path.join(comfyFolder(), "ComfyUI", "models");

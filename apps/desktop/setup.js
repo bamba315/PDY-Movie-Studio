@@ -206,22 +206,42 @@ async function installStoryWriter(root, model, options) {
   await pullModel(model, options);
 }
 
-async function pullModel(model, { signal, onProgress = () => {}, onStatus = () => {}, api = OLLAMA_API } = {}) {
-  const response = await fetch(`${api}/api/pull`, { method: "POST", body: JSON.stringify({ model }), signal });
-  if (!response.ok) throw new Error(`Ollama could not fetch ${model} (${response.status})`);
+async function pullModel(model, { signal, onProgress = () => {}, onStatus = () => {}, api = OLLAMA_API, stallMs = 600000 } = {}) {
+  // Ollama can keep reporting the same byte count forever, so watch for change, not for lines.
+  const stall = new AbortController();
+  let timer;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stall.abort(new Error(
+      `The download of ${model} made no progress. Check the internet connection, then press Install to continue.`)), stallMs);
+  };
   let pending = "";
   let last = "";
+  let seen = "";
   const decoder = new TextDecoder();
-  for await (const chunk of response.body) {
-    const lines = (pending + decoder.decode(chunk, { stream: true })).split("\n");
-    pending = lines.pop();
-    for (const line of lines.filter(Boolean)) {
-      const update = JSON.parse(line);
-      if (update.error) throw new Error(update.error);
-      last = update.status;
-      onStatus(`${model}: ${update.status}`);
-      if (update.total) onProgress(update.completed || 0, update.total);
+  try {
+    alive();
+    const response = await fetch(`${api}/api/pull`, {
+      method: "POST", body: JSON.stringify({ model }), signal: signal ? AbortSignal.any([signal, stall.signal]) : stall.signal,
+    });
+    if (!response.ok) throw new Error(`Ollama could not fetch ${model} (${response.status})`);
+    for await (const chunk of response.body) {
+      const lines = (pending + decoder.decode(chunk, { stream: true })).split("\n");
+      pending = lines.pop();
+      for (const line of lines.filter(Boolean)) {
+        const update = JSON.parse(line);
+        if (update.error) throw new Error(update.error);
+        last = update.status;
+        const now = `${update.status} ${update.completed || 0}`;
+        if (now !== seen) alive();
+        seen = now;
+        // One or the other: the window drops a second report that follows at once.
+        if (update.total) onProgress(update.completed || 0, update.total);
+        else onStatus(`${model}: ${update.status}`);
+      }
     }
+  } finally {
+    clearTimeout(timer);
   }
   if (last !== "success") throw new Error(`The download of ${model} stopped early. Try again.`);
 }

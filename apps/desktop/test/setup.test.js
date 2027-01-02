@@ -54,6 +54,23 @@ test("a model pull that ends early is an error", async () => {
   });
 });
 
+test("a model pull reports bytes as progress, not as a status", async () => {
+  const seen = [];
+  await serve((request, response) => response.end('{"status":"pulling abc","total":10,"completed":4}\n{"status":"success"}\n'), async (url) => {
+    await pullModel("m", { api: url, onProgress: (r, s) => seen.push(`${r}/${s}`), onStatus: (text) => seen.push(text) });
+  });
+  assert.deepStrictEqual(seen, ["4/10", "m: success"]);
+});
+
+test("a model pull that stops moving is an error", async () => {
+  await serve((request, response) => {
+    const timer = setInterval(() => response.write('{"status":"pulling abc","total":10,"completed":4}\n'), 20);
+    response.on("close", () => clearInterval(timer));
+  }, async (url) => {
+    await assert.rejects(pullModel("m", { api: url, stallMs: 300 }), /made no progress/);
+  });
+});
+
 test("every character tool is pinned and fully described", () => {
   const tools = require("../ai-components.json").filter((c) => c.tool);
   assert.deepStrictEqual(tools.map((c) => c.id).sort(), ["expression", "faceswap", "lipsync", "voice"]);
