@@ -269,6 +269,7 @@ textarea[rows="26"] { padding: 18px 22px; }
 .clip img { flex: 1; min-height: 0; width: 100%; object-fit: cover; }
 .clip.boarded { background: #c465e0; }
 .clip.filmed { background: #33c1d6; }
+.appbar .refresh-button { display: inline-flex; align-items: center; gap: 5px; }
 .clip.selected { border: 2px solid #fff; z-index: 1; }
 .lane.video .clip { touch-action: none; cursor: grab; user-select: none; }
 .lane.video .clip.held { cursor: grabbing; z-index: 3; opacity: .85; }

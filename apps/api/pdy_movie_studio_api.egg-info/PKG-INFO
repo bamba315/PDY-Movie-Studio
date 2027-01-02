@@ -7,12 +7,5 @@ Requires-Dist: fastapi>=0.135
 Requires-Dist: uvicorn[standard]>=0.34
 Requires-Dist: pydantic-settings>=2.8
 Requires-Dist: httpx>=0.28
-Provides-Extra: speech
-Requires-Dist: kokoro-onnx>=0.5; extra == "speech"
-Requires-Dist: numpy>=2.0; extra == "speech"
-Provides-Extra: analysis
-Requires-Dist: opencv-python-headless>=4.10; extra == "analysis"
-Requires-Dist: numpy>=2.0; extra == "analysis"
-Requires-Dist: scipy>=1.10; extra == "analysis"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.3; extra == "dev"
