@@ -54,7 +54,7 @@ jobs:
           --distpath ../desktop/resources --workpath ../desktop/out/pyinstaller --specpath ../desktop/out
           --paths . --add-data "${{ github.workspace }}/apps/api/app/workflows;app/workflows"
           --collect-submodules uvicorn --collect-all kokoro_onnx --collect-all espeakng_loader
-          --collect-all language_tags --collect-all phonemizer
+          --collect-all language_tags --collect-all phonemizer --collect-data cv2
           run_desktop.py
 
       - name: Move the backend into place
@@ -86,6 +86,28 @@ jobs:
             }
             if (-not $ok) { throw "Backend did not start" }
             if ((Invoke-WebRequest http://127.0.0.1:8765/studio/).StatusCode -ne 200) { throw "Interface missing" }
+
+            # The analysis libraries load only when used, so use them in the packaged app.
+            $api = "http://127.0.0.1:8765/api/v1"
+            function Send($path, $body) {
+              Invoke-RestMethod "$api/$path" -Method Post -ContentType application/json -Body ($body | ConvertTo-Json)
+            }
+            function Upload($project, $type, $owner, $name) {
+              Invoke-RestMethod "$api/projects/$project/media?owner_type=$type&owner_id=$owner&filename=$name" `
+                -Method Post -ContentType application/octet-stream -InFile "$env:RUNNER_TEMP/$name"
+            }
+            $p = (Send "projects" @{ title = "Smoke" }).id
+            $scene = (Send "projects/$p/scenes" @{ scene_number = 1; title = "S" }).id
+            $shot = (Send "projects/$p/scenes/$scene/shots" @{ shot_number = 1; title = "T" }).id
+            $cue = (Send "projects/$p/cues" @{ kind = "music"; text = "Beat" }).id
+            ffmpeg -v error -f lavfi -i testsrc=duration=2:size=320x240 -c:v libx264 "$env:RUNNER_TEMP/take.mp4"
+            ffmpeg -v error -f lavfi -i "sine=frequency=440:beep_factor=4:duration=4" "$env:RUNNER_TEMP/beat.wav"
+            $take = (Upload $p shot $shot take.mp4).id
+            $beat = (Upload $p cue $cue beat.wav).id
+            $quality = Send "projects/$p/quality/analyze" @{ media_id = $take }
+            if ($quality.frames -lt 1) { throw "Quality check read no frames" }
+            $beats = Send "projects/$p/cues/$cue/beats" @{ media_id = $beat }
+            if ($beats.beat_count -lt 1) { throw "Beat analysis found no beats" }
           } finally { Stop-Process -Id $server.Id -Force }
 
       - name: Build the installer
@@ -98,7 +120,12 @@ jobs:
           npm test
           node test/check-links.js
           mkdir -p resources/bin && cp node_modules/7zip-bin/win/x64/7za.exe resources/bin/
-          npm version "0.1.${{ github.run_number }}" --no-git-tag-version
+          # One more than the newest release; run numbers also count test builds.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' \
+            | grep -E '^v0\.1\.[0-9]+$' | cut -d. -f3 | sort -n | tail -1)
+          version="0.1.$((last + 1))"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          npm version "$version" --no-git-tag-version
           npx electron-builder --win --publish never
 
       - name: Unpack the real ComfyUI download the way the setup window does
@@ -117,7 +144,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="0.1.${{ github.run_number }}"
+          version="$VERSION"
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "PDY Movie Studio $version" --generate-notes --latest \
             PDY-Movie-Studio-Setup-$version.exe PDY-Movie-Studio-Setup-$version.exe.blockmap latest.yml

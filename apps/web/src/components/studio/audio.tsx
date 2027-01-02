@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { send, type Cue } from "@/lib/api";
+import { latest } from "./cut";
 import {
   BatchButton, GenerateButton, MediaList, RecordCard, RecordForm, useStudio, type Field,
 } from "./shared";
@@ -11,10 +12,32 @@ const AUDIO = ".wav,.mp3,.flac,.ogg,.m4a";
 const LABELS = { dialogue: "Dialogue", sfx: "Sound effect", music: "Music" };
 type Kind = Cue["kind"];
 
+/** Measures the beat of a music cue's newest audio and saves its tempo. */
+function Tempo({ cueId }: { cueId: string }) {
+  const { data, act } = useStudio();
+  const [beats, setBeats] = useState<{ bpm: number; beat_count: number; first_beat: number; saved: boolean }>();
+  const media = latest(data, cueId, "audio");
+  if (!media) return null;
+
+  return (
+    <>
+      <button className="refresh-button" onClick={() => act(async () => {
+        setBeats(await send(`/projects/${data.project.id}/cues/${cueId}/beats`, "POST", { media_id: media.id }));
+      })}>Analyze beats</button>
+      {beats && (
+        <dl className="clip-info">
+          <dt>Tempo</dt><dd>{beats.saved ? `${Math.round(beats.bpm)} BPM, saved` : "No steady beat found"}</dd>
+          <dt>Beats</dt><dd>{beats.beat_count}</dd>
+          <dt>First beat</dt><dd>{beats.first_beat}s</dd>
+        </dl>
+      )}
+    </>
+  );
+}
+
 export function Audio() {
   const { data, act } = useStudio();
   const [kind, setKind] = useState<Kind>("dialogue");
-  const [beats, setBeats] = useState<Record<string, string>>({});
   const base = `/projects/${data.project.id}/cues`;
 
   const shotName = (id: string | null) => {
@@ -98,30 +121,7 @@ export function Audio() {
           >
             <GenerateButton type="cue_audio" targetId={cue.id} label="Generate audio" />
             <MediaList ownerType="cue" ownerId={cue.id} accept={AUDIO} />
-            {cue.kind === "music" && (
-              <button
-                className="refresh-button"
-                onClick={async () => {
-                  const media = data.media.find((m) => m.owner_type === "cue" && m.owner_id === cue.id && m.kind === "audio");
-                  if (!media) {
-                    setBeats((v) => ({ ...v, [cue.id]: "Upload an audio file first." }));
-                    return;
-                  }
-                  try {
-                    const result = await send<{ bpm: number; beat_count: number; first_beat: number }>(
-                      `/projects/${data.project.id}/cues/${cue.id}/beats`,
-                      "POST",
-                      { media_id: media.id },
-                    );
-                    await act(() => send(`${base}/${cue.id}`, "PATCH", { bpm: result.bpm }), "Beat analysis saved.");
-                    setBeats((v) => ({ ...v, [cue.id]: JSON.stringify(result, null, 2) }));
-                  } catch (reason) {
-                    setBeats((v) => ({ ...v, [cue.id]: reason instanceof Error ? reason.message : "Beat analysis failed." }));
-                  }
-                }}
-              >Analyze beats</button>
-            )}
-            {beats[cue.id] && <pre className="quality-result">{beats[cue.id]}</pre>}
+            {cue.kind === "music" && <Tempo cueId={cue.id} />}
           </RecordCard>
         ))}
       </div>

@@ -2,7 +2,8 @@ from helpers import client, make_project, post
 
 
 def add_shot(base, scene, number):
-    return post(f"{base}/scenes/{scene}/shots", {"shot_number": number, "title": f"Shot {number}"})
+    body = {"shot_number": number, "title": f"Shot {number}"}
+    return post(f"{base}/scenes/{scene}/shots", body)["id"]
 
 
 def order(base, scene):

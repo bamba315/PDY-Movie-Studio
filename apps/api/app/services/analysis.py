@@ -23,41 +23,40 @@ def analyze_quality(path: Path) -> dict:
         cascade = None
     frames = checked = black = flicker = face_missing = 0
     previous = None
-    while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        frames += 1
-        if frames % 30:
-            continue
-        checked += 1
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-        mean = float(gray.mean())
-        if mean < 15:
-            black += 1
-        if previous is not None and abs(mean - previous) > 20:
-            flicker += 1
-        previous = mean
-        if cascade is not None and len(cascade.detectMultiScale(gray, 1.1, 4)) == 0:
-            face_missing += 1
-    cap.release()
-    checked = max(1, checked)
-    score = max(
-        0,
-        round(
-            100
-            - (black / checked * 50)
-            - (flicker / checked * 30)
-            - (face_missing / checked * 20),
-            1,
-        ),
-    )
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            frames += 1
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            mean = float(gray.mean())
+            # Flicker is a jump between neighbouring frames, so every frame counts.
+            if previous is not None and abs(mean - previous) > 20:
+                flicker += 1
+            previous = mean
+            # Sample the first frame and then one a second, so short takes are checked too.
+            if (frames - 1) % 30:
+                continue
+            checked += 1
+            if mean < 15:
+                black += 1
+            if cascade is not None and len(cascade.detectMultiScale(gray, 1.1, 4)) == 0:
+                face_missing += 1
+    finally:
+        cap.release()
+    if not frames:
+        raise JobError("The video has no readable frames")
+    black_pct = black / checked * 100
+    flicker_pct = flicker / max(1, frames - 1) * 100
+    # Faces are reported but not scored: scenery and stylised characters have none to find.
+    score = max(0, round(100 - black_pct * 0.5 - flicker_pct * 3, 1))
     return {
         "frames": frames,
         "checked_frames": checked,
-        "black_frame_pct": round(black / checked * 100, 1),
-        "flicker_pct": round(flicker / checked * 100, 1),
-        "face_missing_pct": round(face_missing / checked * 100, 1),
+        "black_frame_pct": round(black_pct, 1),
+        "flicker_pct": round(flicker_pct, 1),
+        "face_missing_pct": None if cascade is None else round(face_missing / checked * 100, 1),
         "quality_score": score,
         "status": "pass" if score >= 75 else "review",
     }
@@ -71,11 +70,7 @@ def analyze_beats(path: Path) -> dict:
         raise JobError('Beat analysis is not installed. Run: pip install -e ".[analysis]"') from exc
     ffmpeg = get_settings().ffmpeg_path
     if shutil.which(ffmpeg) is None:
-        try:
-            import imageio_ffmpeg
-            ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
-        except ImportError as exc:
-            raise JobError("FFmpeg is missing. Install FFmpeg or add it to PATH.") from exc
+        raise JobError("FFmpeg is missing. Install FFmpeg or add it to PATH.")
     result = subprocess.run(
         [
             ffmpeg,
