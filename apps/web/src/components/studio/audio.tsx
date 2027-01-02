@@ -14,6 +14,7 @@ type Kind = Cue["kind"];
 export function Audio() {
   const { data, act } = useStudio();
   const [kind, setKind] = useState<Kind>("dialogue");
+  const [beats, setBeats] = useState<Record<string, string>>({});
   const base = `/projects/${data.project.id}/cues`;
 
   const shotName = (id: string | null) => {
@@ -97,6 +98,30 @@ export function Audio() {
           >
             <GenerateButton type="cue_audio" targetId={cue.id} label="Generate audio" />
             <MediaList ownerType="cue" ownerId={cue.id} accept={AUDIO} />
+            {cue.kind === "music" && (
+              <button
+                className="refresh-button"
+                onClick={async () => {
+                  const media = data.media.find((m) => m.owner_type === "cue" && m.owner_id === cue.id && m.kind === "audio");
+                  if (!media) {
+                    setBeats((v) => ({ ...v, [cue.id]: "Upload an audio file first." }));
+                    return;
+                  }
+                  try {
+                    const result = await send<{ bpm: number; beat_count: number; first_beat: number }>(
+                      `/projects/${data.project.id}/cues/${cue.id}/beats`,
+                      "POST",
+                      { media_id: media.id },
+                    );
+                    await act(() => send(`${base}/${cue.id}`, "PATCH", { bpm: result.bpm }), "Beat analysis saved.");
+                    setBeats((v) => ({ ...v, [cue.id]: JSON.stringify(result, null, 2) }));
+                  } catch (reason) {
+                    setBeats((v) => ({ ...v, [cue.id]: reason instanceof Error ? reason.message : "Beat analysis failed." }));
+                  }
+                }}
+              >Analyze beats</button>
+            )}
+            {beats[cue.id] && <pre className="quality-result">{beats[cue.id]}</pre>}
           </RecordCard>
         ))}
       </div>
