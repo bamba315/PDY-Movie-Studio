@@ -42,6 +42,9 @@ take = clip(examples / "driving" / "d0.mp4", "take.mp4")
 performance = clip(examples / "driving" / "d3.mp4", "performance.mp4")
 face = examples / "source" / "s1.jpg"
 voice = root / "voice" / "source" / "resources" / "example_reference.mp3"
+# One second of speech: lip sync draws a frame for every moment of it.
+speech = work / "speech.wav"
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(voice), "-t", "1", str(speech)], check=True)
 
 base = f"/projects/{send('/projects', {'title': 'Tools check'})['id']}"
 scene = send(f"{base}/scenes", {"scene_number": 1, "title": "S"})["id"]
@@ -59,7 +62,7 @@ for number, job_type in enumerate(wanted, 1):
     cue = send(f"{base}/cues", {"kind": "dialogue", "text": "Good morning. The harbour is quiet today.",
                                 "shot_id": shot, "character_id": ama})["id"]
     if job_type == "lip_sync":
-        upload(base, "cue", cue, voice)
+        upload(base, "cue", cue, speech)
     target = cue if job_type == "clone_voice" else shot
     started = time.time()
     job = send(f"{base}/jobs", {"type": job_type, "target_id": target})

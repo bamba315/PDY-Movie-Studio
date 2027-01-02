@@ -19,7 +19,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 base, converter = "checkpoints/base_speakers/EN", "checkpoints/converter"
 tts = BaseSpeakerTTS(f"{base}/config.json", device=device)
 tts.load_ckpt(f"{base}/checkpoint.pth")
-tone = ToneColorConverter(f"{converter}/config.json", device=device, enable_watermark=False)
+tone = ToneColorConverter(f"{converter}/config.json", device=device)
 tone.load_ckpt(f"{converter}/checkpoint.pth")
 source_voice = torch.load(f"{base}/en_default_se.pth", map_location=device)
 target_voice, _ = se_extractor.get_se(reference, tone, target_dir=f"{work}/reference", vad=True)
