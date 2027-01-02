@@ -165,12 +165,6 @@ async function installTool(root, { id, tool }, options) {
     await run(uv, ["pip", "install", "--python", python, ...step.map(fill)], { signal, env, log, cwd: source });
   }
 
-  if (tool.archive) {
-    const archive = path.join(folder, "models.zip");
-    await download(tool.archive, archive, options);
-    await run(sevenZip, ["x", archive, `-o${source}`, "-y"], { signal, log });
-    fs.rmSync(archive);
-  }
   if (tool.models) {
     onStatus("Downloading its models (several GB)");
     await run(python, ["-c", FETCH_MODELS, JSON.stringify(tool.models)], { signal, env, log, cwd: source });

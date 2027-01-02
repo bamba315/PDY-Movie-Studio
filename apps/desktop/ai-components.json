@@ -370,7 +370,16 @@
           "{source}"
         ]
       ],
-      "archive": "https://myshell-public-repo-host.s3.amazonaws.com/openvoice/checkpoints_1226.zip"
+      "models": [
+        {
+          "repo": "myshell-ai/OpenVoice",
+          "to": ".",
+          "files": [
+            "checkpoints/base_speakers/EN/*",
+            "checkpoints/converter/*"
+          ]
+        }
+      ]
     }
   }
 ]
