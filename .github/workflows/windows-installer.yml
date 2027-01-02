@@ -76,7 +76,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $python = "$env:LOCALAPPDATA\PDY Movie Studio\venv-wan\Scripts\python.exe"
           Push-Location "$app\Wan2.2"
-          & $python generate.py --help
+          # GitHub's machine has no NVIDIA card, so stand in for the one call that needs it.
+          Set-Content "$env:RUNNER_TEMP\check.py" @'
+          import os, runpy, sys, torch
+          torch.cuda.current_device = lambda: 0
+          sys.path.insert(0, os.getcwd())
+          sys.argv = ["pdy_generate.py", "--help"]
+          runpy.run_path("pdy_generate.py", run_name="__main__")
+          '@
+          & $python "$env:RUNNER_TEMP\check.py"
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Pop-Location
           & $python -m huggingface_hub.commands.huggingface_cli download --help

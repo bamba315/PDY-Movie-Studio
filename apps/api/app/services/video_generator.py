@@ -113,12 +113,15 @@ def _worker(
     python_exe = settings.wan_python_exe or sys.executable
 
     _update(job_id, status="downloading", output_file=str(output_file))
-    if not checkpoint_dir.exists() or not any(checkpoint_dir.iterdir()):
+    # A marker, not "the folder has files": an interrupted download must resume.
+    complete = checkpoint_dir / ".download-complete"
+    if not complete.exists():
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
         download_error = _run_download(python_exe, checkpoint_dir)
         if download_error:
             _update(job_id, status="failed", error=download_error)
             return
+        complete.touch()
 
     command = [
         python_exe,

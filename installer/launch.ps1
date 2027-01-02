@@ -33,7 +33,7 @@ try {
     $wan = "$data\venv-wan\Scripts\python.exe"
     $env:PDY_DATABASE_PATH = "$data\data\pdy_movies.db"
     $env:PDY_DATA_DIR = "$data\data"
-    $env:WAN_GENERATE_PY = "$app\Wan2.2\generate.py"
+    $env:WAN_GENERATE_PY = "$app\Wan2.2\pdy_generate.py"
     $env:WAN_PYTHON_EXE = $wan
     $env:WAN_CHECKPOINT_DIR = "$data\data\models\Wan2.2-TI2V-5B"
     $env:DIRECTOR_PYTHON_EXE = "$data\venv-director\Scripts\python.exe"

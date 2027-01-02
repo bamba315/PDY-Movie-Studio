@@ -20,6 +20,7 @@ Source: "..\apps\web\.next\standalone\*"; DestDir: "{app}\web"; Flags: recursesu
 Source: "..\apps\web\.next\static\*"; DestDir: "{app}\web\.next\static"; Flags: recursesubdirs ignoreversion
 Source: "..\apps\web\public\*"; DestDir: "{app}\web\public"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\Wan2.2\*"; DestDir: "{app}\Wan2.2"; Flags: recursesubdirs ignoreversion
+Source: "pdy_generate.py"; DestDir: "{app}\Wan2.2"; Flags: ignoreversion
 Source: "..\third_party\BeatThis\*"; DestDir: "{app}\BeatThis"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\MuseTalk\*"; DestDir: "{app}\MuseTalk"; Flags: recursesubdirs ignoreversion
 Source: "..\third_party\LivePortrait\*"; DestDir: "{app}\LivePortrait"; Flags: recursesubdirs ignoreversion

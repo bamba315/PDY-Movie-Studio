@@ -11,5 +11,9 @@ imageio[ffmpeg]
 easydict
 ftfy
 dashscope
+einops
+decord
+librosa
+peft
 imageio-ffmpeg
 numpy>=1.23.5,<2
