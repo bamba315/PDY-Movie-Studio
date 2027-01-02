@@ -64,11 +64,16 @@ for number, job_type in enumerate(("face_swap", "expression", "lip_sync", "clone
     while job["status"] in ("queued", "running"):
         time.sleep(10)
         job = api.get(f"{base}/jobs/{job['id']}").json()
-        if time.time() - started > 2400:
-            break
+        if time.time() - started > 1800:
+            send(f"{base}/jobs/{job['id']}/cancel", {})
+            job = {**job, "status": "timed out", "error": "Took more than 30 minutes"}
     print(f"{job_type}: {job['status']} after {time.time() - started:.0f}s", flush=True)
     if job["status"] != "succeeded":
         print(job["error"], flush=True)
         failed.append(job_type)
+    tool = {"face_swap": "faceswap", "lip_sync": "lipsync", "clone_voice": "voice"}.get(job_type, job_type)
+    log = root / tool / "last-run.log"
+    if log.is_file():
+        print(f"--- {tool} output ---", log.read_text(errors="replace")[-3000:], "---", sep="\n", flush=True)
 
 sys.exit(1 if failed else 0)

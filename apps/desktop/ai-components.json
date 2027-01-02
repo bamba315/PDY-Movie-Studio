@@ -261,6 +261,12 @@
             "resnet18-5c106cde.pth"
           ]
         }
+      ],
+      "files": [
+        {
+          "url": "https://www.adrianbulat.com/downloads/python-fan/s3fd-619a316812.pth",
+          "to": "torch-home/hub/checkpoints/s3fd-619a316812.pth"
+        }
       ]
     }
   },

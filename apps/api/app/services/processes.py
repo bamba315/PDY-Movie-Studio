@@ -7,8 +7,9 @@ import time
 from app.services.job_errors import JobError
 
 
-def run_tool(command: list[str], check_cancelled, cwd=None, env=None) -> None:
-    with tempfile.TemporaryFile() as log:
+def run_tool(command: list[str], check_cancelled, cwd=None, env=None, log_path=None) -> None:
+    """Run to completion. The program's output is kept at log_path if given."""
+    with open(log_path, "w+b") if log_path else tempfile.TemporaryFile() as log:
         try:
             process = subprocess.Popen(
                 command, cwd=cwd, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL

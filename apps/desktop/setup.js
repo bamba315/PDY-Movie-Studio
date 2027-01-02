@@ -165,6 +165,11 @@ async function installTool(root, { id, tool }, options) {
     await run(uv, ["pip", "install", "--python", python, ...step.map(fill)], { signal, env, log, cwd: source });
   }
 
+  // Single files the program would otherwise fetch in the middle of its first job.
+  for (const file of tool.files || []) {
+    onStatus(`Downloading ${path.basename(file.to)}`);
+    await download(file.url, path.join(source, file.to), options);
+  }
   if (tool.models) {
     onStatus("Downloading its models (several GB)");
     await run(python, ["-c", FETCH_MODELS, JSON.stringify(tool.models)], { signal, env, log, cwd: source });

@@ -52,5 +52,8 @@ def run(tool: str, arguments: list[str], check_cancelled) -> None:
         # and look for FFmpeg on PATH.
         "PYTHONUTF8": "1",
         "PATH": ffmpeg_folder() + os.pathsep + os.environ.get("PATH", ""),
+        # Anything the tool fetches for itself stays in its own folder.
+        "TORCH_HOME": str(source / "torch-home"),
     }
-    run_tool([str(python), *arguments], check_cancelled, cwd=source, env=env)
+    run_tool([str(python), *arguments], check_cancelled, cwd=source, env=env,
+             log_path=source.parent / "last-run.log")

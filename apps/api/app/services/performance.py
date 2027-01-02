@@ -30,6 +30,16 @@ tone.convert(spoken, source_voice, target_voice, output_path=output)
 """
 
 
+# LivePortrait asks for half precision even with it switched off, which a
+# processor refuses. Without a graphics card, take that request out.
+NO_GPU_SCRIPT = """import contextlib, runpy, sys, torch
+torch.autocast = lambda *args, **kwargs: contextlib.nullcontext()
+sys.path.insert(0, ".")
+sys.argv[0] = "inference.py"
+runpy.run_path("inference.py", run_name="__main__")
+"""
+
+
 def take_of(connection, shot_id: str) -> Path:
     video = media_store.latest(connection, "shot", shot_id, "video")
     if video is None:
@@ -156,9 +166,13 @@ def animate_expression(job: dict, context) -> None:
                             "No character in this shot has a performance clip. Add one in Cast.")
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder)
-        device = [] if aitools.has_gpu() else ["--flag-force-cpu", "--no-flag-use-half-precision"]
+        if aitools.has_gpu():
+            program, device = ["inference.py"], []
+        else:
+            program = ["-c", NO_GPU_SCRIPT]
+            device = ["--flag-force-cpu", "--no-flag-use-half-precision"]
         aitools.run("expression", [
-            "inference.py", "-s", str(take.resolve()), "-d", str(driving.resolve()),
+            *program, "-s", str(take.resolve()), "-d", str(driving.resolve()),
             "-o", str(work), "--flag-crop-driving-video", *device,
         ], context.check_cancelled)
         results = [path for path in work.glob("*.mp4") if "_concat" not in path.name]

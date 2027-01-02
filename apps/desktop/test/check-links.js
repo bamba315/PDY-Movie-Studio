@@ -4,7 +4,10 @@ const { COMFY_URL, OLLAMA_URL } = require("../setup");
 
 async function main() {
   const links = [{ url: COMFY_URL }, { url: OLLAMA_URL }];
-  for (const item of components) for (const file of item.files || []) links.push({ url: file.url, gated: item.gated });
+  for (const item of components) {
+    for (const file of item.files || []) links.push({ url: file.url, gated: item.gated });
+    for (const file of item.tool?.files || []) links.push({ url: file.url });
+  }
   let bad = 0;
   for (const { url, gated } of links) {
     const response = await fetch(url, { method: "HEAD" });
