@@ -112,5 +112,6 @@ export async function loadStudio(id: string): Promise<Omit<Studio, "voices" | "v
       request<Progress>(`${base}/progress`),
       request<Cue[]>(`${base}/cues`),
     ]);
-  return { project, scenes, shots, characters, assets, panels, media, jobs, progress, cues };
+  // The server lists newest first; the editor reads files oldest first, newest last.
+  return { project, scenes, shots, characters, assets, panels, media: media.reverse(), jobs, progress, cues };
 }

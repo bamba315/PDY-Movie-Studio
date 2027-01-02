@@ -225,7 +225,7 @@ export function Characters() {
           <RecordCard key={c.id} title={c.name} badge={c.role} detail={c.description} fields={fields} record={c} path={`${base}/${c.id}`}>
             <GenerateButton type="character_reference" targetId={c.id} label="Full body" />
             <GenerateButton type="character_reference" targetId={c.id} label="Close-up detail" params={{ framing: "close_up" }} />
-            <MediaList ownerType="character" ownerId={c.id} accept={IMAGES} />
+            <MediaList ownerType="character" ownerId={c.id} accept={`${IMAGES},${AUDIO},.mp4,.webm,.mov`} uploadLabel="Add picture, voice sample or performance clip" />
           </RecordCard>
         ))}
       </div>

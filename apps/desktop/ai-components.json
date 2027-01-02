@@ -171,5 +171,206 @@
         "url": "https://huggingface.co/Lightricks/LTX-2.5/resolve/main/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
       }
     ]
+  },
+  {
+    "id": "lipsync",
+    "name": "Lip sync (MuseTalk)",
+    "gb": 14,
+    "licence": "MIT; its face and audio models have their own terms",
+    "recommended": true,
+    "gpu": true,
+    "tool": {
+      "repo": "TMElyralab/MuseTalk",
+      "commit": "69963839c0cdb66f63a6530c98a329dc3015138b",
+      "python": "3.10",
+      "steps": [
+        [
+          "--index-url",
+          "https://download.pytorch.org/whl/cu118",
+          "torch==2.0.1",
+          "torchvision==0.15.2",
+          "torchaudio==2.0.2"
+        ],
+        [
+          "-r",
+          "{source}/requirements.txt"
+        ],
+        [
+          "pip",
+          "setuptools<70",
+          "wheel"
+        ],
+        [
+          "--no-build-isolation",
+          "chumpy==0.70"
+        ],
+        [
+          "mmengine",
+          "mmcv==2.0.1",
+          "--only-binary",
+          "mmcv",
+          "--find-links",
+          "https://download.openmmlab.com/mmcv/dist/cu118/torch2.0/index.html"
+        ],
+        [
+          "mmdet==3.1.0",
+          "mmpose==1.1.0"
+        ]
+      ],
+      "models": [
+        {
+          "repo": "TMElyralab/MuseTalk",
+          "to": "models"
+        },
+        {
+          "repo": "stabilityai/sd-vae-ft-mse",
+          "to": "models/sd-vae",
+          "files": [
+            "config.json",
+            "diffusion_pytorch_model.bin"
+          ]
+        },
+        {
+          "repo": "openai/whisper-tiny",
+          "to": "models/whisper",
+          "files": [
+            "config.json",
+            "pytorch_model.bin",
+            "preprocessor_config.json"
+          ]
+        },
+        {
+          "repo": "yzd-v/DWPose",
+          "to": "models/dwpose",
+          "files": [
+            "dw-ll_ucoco_384.pth"
+          ]
+        },
+        {
+          "repo": "ByteDance/LatentSync",
+          "to": "models/syncnet",
+          "files": [
+            "latentsync_syncnet.pt"
+          ]
+        },
+        {
+          "repo": "ManyOtherFunctions/face-parse-bisent",
+          "to": "models/face-parse-bisent",
+          "files": [
+            "79999_iter.pth",
+            "resnet18-5c106cde.pth"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "faceswap",
+    "name": "Face identity (FaceFusion)",
+    "gb": 5,
+    "licence": "OpenRAIL-AS: its use restrictions apply to you",
+    "recommended": true,
+    "gpu": true,
+    "tool": {
+      "repo": "facefusion/facefusion",
+      "commit": "816ece1dace81bb70ba670e35f5cc997dfb490a0",
+      "python": "3.12",
+      "without": "onnxruntime",
+      "steps": [
+        [
+          "-r",
+          "{requirements}",
+          "onnxruntime-gpu[cuda,cudnn]==1.24.4"
+        ]
+      ]
+    }
+  },
+  {
+    "id": "expression",
+    "name": "Expression animation (LivePortrait)",
+    "gb": 8,
+    "licence": "MIT; its InsightFace models are for non-commercial use only",
+    "recommended": false,
+    "gpu": true,
+    "tool": {
+      "repo": "KlingAIResearch/LivePortrait",
+      "commit": "9b294b3d0536135442ea73cb01e6cb3ca7029dd3",
+      "python": "3.10",
+      "steps": [
+        [
+          "--index-url",
+          "https://download.pytorch.org/whl/cu118",
+          "torch==2.0.1",
+          "torchvision==0.15.2",
+          "torchaudio==2.0.2"
+        ],
+        [
+          "-r",
+          "{source}/requirements.txt",
+          "huggingface_hub<1"
+        ]
+      ],
+      "models": [
+        {
+          "repo": "KlingTeam/LivePortrait",
+          "to": "pretrained_weights",
+          "ignore": [
+            "*.git*",
+            "README.md",
+            "docs/*"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "voice",
+    "name": "Voice cloning (OpenVoice)",
+    "gb": 8,
+    "licence": "MIT. Only clone voices you have permission to use",
+    "recommended": true,
+    "gpu": true,
+    "tool": {
+      "repo": "myshell-ai/OpenVoice",
+      "commit": "74a1d147b17a8c3092dd5430504bd83ef6c7eb23",
+      "python": "3.10",
+      "without": "faster-whisper",
+      "steps": [
+        [
+          "--index-url",
+          "https://download.pytorch.org/whl/cu118",
+          "torch",
+          "torchaudio"
+        ],
+        [
+          "pip",
+          "setuptools<70",
+          "wheel"
+        ],
+        [
+          "--no-build-isolation",
+          "openai-whisper==20250625"
+        ],
+        [
+          "-r",
+          "{requirements}",
+          "av==12.3.0",
+          "ctranslate2>=3.17,<4",
+          "tokenizers>=0.13,<0.15",
+          "huggingface_hub<1",
+          "onnxruntime>=1.14,<2"
+        ],
+        [
+          "--no-deps",
+          "faster-whisper==0.9.0"
+        ],
+        [
+          "--no-deps",
+          "-e",
+          "{source}"
+        ]
+      ],
+      "archive": "https://myshell-public-repo-host.s3.amazonaws.com/openvoice/checkpoints_1226.zip"
+    }
   }
 ]

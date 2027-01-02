@@ -101,6 +101,13 @@ export function Inspector({ clip }: { clip?: Clip }) {
           <GenerateButton type="shot_video" targetId={shot.id} label={clip.video ? "Regenerate video" : "Generate video"} />
           {clip.video && <GenerateButton type="video_upscale" targetId={shot.id} label="Sharpen to 1080p" />}
           {videoId && <Quality key={videoId} videoId={videoId} />}
+          {videoId && (
+            <div className="row">
+              <GenerateButton type="lip_sync" targetId={shot.id} label="Lip sync to dialogue" />
+              <GenerateButton type="face_swap" targetId={shot.id} label="Use cast face" />
+              <GenerateButton type="expression" targetId={shot.id} label="Copy performance" />
+            </div>
+          )}
           <RecordForm
             key={shot.id}
             fields={SHOT}
@@ -141,6 +148,7 @@ export function Inspector({ clip }: { clip?: Clip }) {
             }}
           />
           <GenerateButton type="cue_audio" targetId={cue.id} label="Generate audio" />
+          {cue.character_id && <GenerateButton type="clone_voice" targetId={cue.id} label="Use character's own voice" />}
           <MediaList ownerType="cue" ownerId={cue.id} accept={AUDIO} />
         </div>
       )) : <p className="hint">No sound on this shot. Add some in the Audio tab.</p>)}

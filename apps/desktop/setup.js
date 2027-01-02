@@ -70,11 +70,22 @@ async function download(url, target, { token, signal, onProgress = () => {}, ret
   fs.renameSync(partial, target);
 }
 
-function run(command, args, { signal } = {}) {
+/** Runs a program with no window. With a log file, a failure quotes its last lines. */
+function run(command, args, { signal, env, cwd, log } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { windowsHide: true, stdio: "ignore", signal });
-    child.on("error", reject);
-    child.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`${path.basename(command)} failed (${code})`))));
+    const out = log ? fs.openSync(log, "a") : "ignore";
+    const done = () => log && fs.closeSync(out);
+    const child = spawn(command, args, { windowsHide: true, stdio: ["ignore", out, out], signal, env, cwd });
+    child.on("error", (error) => {
+      done();
+      reject(error);
+    });
+    child.on("exit", (code) => {
+      done();
+      if (code === 0) return resolve();
+      const tail = log ? fs.readFileSync(log, "utf8").trim().split("\n").slice(-6).join("\n") : "";
+      reject(new Error(`${path.basename(command)} failed (${code})${tail && `\n${tail}`}`));
+    });
   });
 }
 
@@ -89,6 +100,82 @@ async function installComfyUI(root, sevenZip, options) {
   if (!fs.existsSync(path.join(folder, "python_embeded", "python.exe"))) throw new Error("ComfyUI did not unpack as expected");
   fs.writeFileSync(marker, "");
   fs.rmSync(archive);
+  return folder;
+}
+
+const FETCH_MODELS = `
+import json, sys
+from huggingface_hub import snapshot_download
+for model in json.loads(sys.argv[1]):
+    snapshot_download(model["repo"], local_dir=model["to"], allow_patterns=model.get("files"), ignore_patterns=model.get("ignore"))
+`;
+
+/**
+ * Installs one character tool into <root>/tools/<id>: its source at a pinned
+ * commit, its own Python and packages, then its models. uv fetches Python
+ * itself, so nothing else has to be on the machine.
+ */
+async function installTool(root, { id, tool }, options) {
+  const { uv, sevenZip, signal, onStatus = () => {} } = options;
+  const folder = path.join(root, "tools", id);
+  const marker = path.join(folder, ".ready");
+  if (fs.existsSync(marker)) return folder;
+  const source = path.join(folder, "source");
+  const venv = path.join(folder, "venv");
+  fs.mkdirSync(folder, { recursive: true });
+  const log = path.join(folder, "install.log");
+  fs.writeFileSync(log, "");
+  const env = {
+    ...process.env,
+    PYTHONUTF8: "1",
+    UV_CACHE_DIR: path.join(root, "uv-cache"),
+    UV_PYTHON_INSTALL_DIR: path.join(root, "python"),
+    UV_PYTHON_PREFERENCE: "only-managed",
+    UV_HTTP_TIMEOUT: "300",
+  };
+
+  if (!fs.existsSync(path.join(source, ".extracted"))) {
+    onStatus("Downloading the program");
+    const archive = path.join(folder, "source.zip");
+    await download(`https://codeload.github.com/${tool.repo}/zip/${tool.commit}`, archive, options);
+    const unpacked = path.join(folder, `${tool.repo.split("/")[1]}-${tool.commit}`);
+    fs.rmSync(unpacked, { recursive: true, force: true });
+    await run(sevenZip, ["x", archive, `-o${folder}`, "-y"], { signal, log });
+    fs.rmSync(source, { recursive: true, force: true });
+    fs.renameSync(unpacked, source);
+    fs.writeFileSync(path.join(source, ".extracted"), "");
+    fs.rmSync(archive);
+  }
+
+  // A half-built environment from an interrupted run is started again; uv's cache makes it quick.
+  onStatus(`Getting Python ${tool.python}`);
+  fs.rmSync(venv, { recursive: true, force: true });
+  await run(uv, ["venv", "--python", tool.python, venv], { signal, env, log });
+  const python = path.join(venv, ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]));
+
+  const requirements = path.join(folder, "requirements.txt");
+  if (tool.without) {
+    const kept = fs.readFileSync(path.join(source, "requirements.txt"), "utf8")
+      .split(/\r?\n/).filter((line) => !line.startsWith(tool.without));
+    fs.writeFileSync(requirements, kept.join("\n"));
+  }
+  const fill = (text) => text.replace("{source}", source).replace("{requirements}", requirements);
+  for (const [index, step] of tool.steps.entries()) {
+    onStatus(`Installing its libraries, step ${index + 1} of ${tool.steps.length} (several minutes)`);
+    await run(uv, ["pip", "install", "--python", python, ...step.map(fill)], { signal, env, log, cwd: source });
+  }
+
+  if (tool.archive) {
+    const archive = path.join(folder, "models.zip");
+    await download(tool.archive, archive, options);
+    await run(sevenZip, ["x", archive, `-o${source}`, "-y"], { signal, log });
+    fs.rmSync(archive);
+  }
+  if (tool.models) {
+    onStatus("Downloading its models (several GB)");
+    await run(python, ["-c", FETCH_MODELS, JSON.stringify(tool.models)], { signal, env, log, cwd: source });
+  }
+  fs.writeFileSync(marker, "");
   return folder;
 }
 
@@ -140,4 +227,4 @@ async function pullModel(model, { signal, onProgress = () => {}, onStatus = () =
   if (last !== "success") throw new Error(`The download of ${model} stopped early. Try again.`);
 }
 
-module.exports = { COMFY_URL, OLLAMA_URL, download, installComfyUI, installStoryWriter, pullModel };
+module.exports = { COMFY_URL, OLLAMA_URL, download, run, installComfyUI, installStoryWriter, installTool, pullModel };

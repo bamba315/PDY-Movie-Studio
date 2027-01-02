@@ -7,17 +7,22 @@ generation, Blender renders and final assembly. No paid AI APIs.
 ## Continuing the work
 
 Start from `origin/main`; every change to `apps/` pushed there is released as
-the next `v0.1.x` desktop installer. The app lives in `apps/`. The older
-`fix/deletion-cleanup` and `fix/windows-installer` branches hold a separate
-browser-based installer and are not part of these releases.
+the next `v0.1.x` desktop installer, and installed apps update themselves. The
+desktop app is the only installer; do not add a second one.
+
+- `apps/api` FastAPI backend, `apps/web` interface, `apps/desktop` Windows app
+- AI tools are listed in `apps/desktop/ai-components.json` and installed by the
+  app's **Studio > Set up AI tools** window (`apps/desktop/setup.js`)
+- Lip sync, face identity, expression animation and voice cloning run as jobs
+  (`apps/api/app/services/performance.py`), each tool in its own Python; the
+  **Character tools** workflow installs and runs them on Windows
 
 Timeline clips can be dragged to reorder them and trimmed from their right
-edge, with undo. **Analyze beats** (music cues) measures and saves a tempo;
-**Check quality** (inspector) reports black frames and flicker in a take.
+edge, with undo. **Analyze beats** measures a music cue's tempo; **Check
+quality** reports black frames and flicker in a take.
 
 Not built yet:
 
-- Lip sync and voice cloning
 - Cutting shots to the measured beat, dance and motion retargeting
 - Facial microexpression and blink timing
 - Checking every take automatically and re-rendering the failures
@@ -164,7 +169,6 @@ The database and media are in `apps/api/data`. Back up that folder.
 
 ## Not built yet
 
-- Lip sync and voice cloning
 - Deployment, GPU provisioning, scheduling, spending limits and shutdown
 - Off-machine backup of outputs
 - User accounts

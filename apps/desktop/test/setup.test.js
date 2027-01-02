@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 
-const { download, pullModel } = require("../setup");
+const { download, pullModel, run } = require("../setup");
 
 const body = Buffer.alloc(300000, 7);
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "pdy-"));
@@ -52,4 +52,18 @@ test("a model pull that ends early is an error", async () => {
   await serve((request, response) => response.end('{"status":"pulling"}\n'), async (url) => {
     await assert.rejects(pullModel("m", { api: url }), /stopped early/);
   });
+});
+
+test("every character tool is pinned and fully described", () => {
+  const tools = require("../ai-components.json").filter((c) => c.tool);
+  assert.deepStrictEqual(tools.map((c) => c.id).sort(), ["expression", "faceswap", "lipsync", "voice"]);
+  for (const { tool } of tools) {
+    assert.match(tool.commit, /^[0-9a-f]{40}$/);
+    assert.ok(tool.python && tool.steps.length);
+  }
+});
+
+test("a failed program reports the end of its log", async () => {
+  const log = path.join(folder(), "install.log");
+  await assert.rejects(run(process.execPath, ["-e", "console.error('no such package'); process.exit(2)"], { log }), /no such package/);
 });

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { send, type Cue } from "@/lib/api";
+import { request, send, type Cue } from "@/lib/api";
 import { latest } from "./cut";
 import {
   BatchButton, GenerateButton, MediaList, RecordCard, RecordForm, useStudio, type Field,
@@ -31,6 +31,50 @@ function Tempo({ cueId }: { cueId: string }) {
           <dt>First beat</dt><dd>{beats.first_beat}s</dd>
         </dl>
       )}
+    </>
+  );
+}
+
+type Track = { identifier: string; title: string; creator: string; license_url: string };
+
+/** Searches the Internet Archive for music whose licence allows use in a film. */
+function FreeMusic() {
+  const { data, act } = useStudio();
+  const [query, setQuery] = useState("");
+  const [tracks, setTracks] = useState<Track[]>();
+  const [busy, setBusy] = useState("");
+  const base = `/projects/${data.project.id}/music`;
+
+  return (
+    <>
+      <h2>Free music</h2>
+      <form className="project-form" onSubmit={(event) => {
+        event.preventDefault();
+        setBusy("search");
+        void act(async () => setTracks(await request<Track[]>(`${base}?q=${encodeURIComponent(query)}`)))
+          .then(() => setBusy(""));
+      }}>
+        <label>Mood or instrument
+          <input value={query} required minLength={2} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <div className="row"><button className="primary-button" disabled={Boolean(busy)}>{busy === "search" ? "Searching…" : "Search"}</button></div>
+      </form>
+      {tracks && !tracks.length && <p className="section-description">Nothing usable was found. Try another word.</p>}
+      <div className="media-list">
+        {tracks?.map((track) => (
+          <div className="property" key={track.identifier}>
+            <b>{track.title}</b>
+            <p className="hint">{track.creator} · <a href={track.license_url} target="_blank" rel="noreferrer">licence</a></p>
+            <button className="refresh-button" disabled={Boolean(busy)} onClick={() => {
+              setBusy(track.identifier);
+              void act(() => send(base, "POST", { identifier: track.identifier }), "Added as the film's music.")
+                .then(() => setBusy(""));
+            }}>{busy === track.identifier ? "Downloading…" : "Use in this film"}</button>
+          </div>
+        ))}
+      </div>
+      <MediaList ownerType="project" ownerId={data.project.id} accept={AUDIO} uploadLabel="Add your own music" />
+      <p className="section-description">Credit the creator as the licence asks.</p>
     </>
   );
 }
@@ -120,11 +164,14 @@ export function Audio() {
             path={`${base}/${cue.id}`}
           >
             <GenerateButton type="cue_audio" targetId={cue.id} label="Generate audio" />
+            {cue.character_id && <GenerateButton type="clone_voice" targetId={cue.id} label="Use character's own voice" />}
             <MediaList ownerType="cue" ownerId={cue.id} accept={AUDIO} />
             {cue.kind === "music" && <Tempo cueId={cue.id} />}
           </RecordCard>
         ))}
       </div>
+
+      <FreeMusic />
 
       <h2>New audio</h2>
       <div className="tabs">

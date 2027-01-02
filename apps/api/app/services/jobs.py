@@ -14,6 +14,7 @@ from app.services.generation import (
 )
 from app.services.job_errors import JobCancelled, JobError, RetryableJobError
 from app.services.project_database import get_connection
+from app.services.performance import animate_expression, clone_voice, lip_sync, swap_face
 from app.services.story import write_story
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,10 @@ HANDLERS = {
     "cue_audio": generate_cue_audio,
     "video_upscale": upscale_video,
     "story": write_story,
+    "lip_sync": lip_sync,
+    "face_swap": swap_face,
+    "expression": animate_expression,
+    "clone_voice": clone_voice,
 }
 
 ACTIVE = ("queued", "running")
@@ -48,6 +53,7 @@ TARGET_STATUS["cue_audio"] = ("audio_cues", {
     "failed": "failed", "cancelled": "planned",
 })
 TARGET_STATUS["blender_render"] = TARGET_STATUS["shot_video"]
+TARGET_STATUS["clone_voice"] = TARGET_STATUS["cue_audio"]
 
 
 def to_dict(row) -> dict:

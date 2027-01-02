@@ -18,6 +18,10 @@ OWNER_OF = {
     "cue_audio": ("cue", "audio"),
     "video_upscale": ("shot", "video"),
     "story": ("project", "video"),
+    "lip_sync": ("shot", "video"),
+    "face_swap": ("shot", "video"),
+    "expression": ("shot", "video"),
+    "clone_voice": ("cue", "audio"),
 }
 
 CANDIDATES = {

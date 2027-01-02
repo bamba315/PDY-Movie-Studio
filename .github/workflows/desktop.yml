@@ -41,6 +41,15 @@ jobs:
           Copy-Item ffmpeg/*/LICENSE.txt apps/desktop/resources/bin/FFmpeg-LICENSE.txt
           Add-Content $env:GITHUB_PATH "$PWD/apps/desktop/resources/bin"
 
+      # Builds the character tools' Python environments on the user's machine.
+      - name: Get uv
+        shell: pwsh
+        run: |
+          curl.exe -sSfL -o uv.zip https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip
+          Expand-Archive uv.zip uv
+          New-Item -ItemType Directory -Force apps/desktop/resources/bin | Out-Null
+          Copy-Item uv/uv.exe apps/desktop/resources/bin/
+
       - name: Test the backend
         working-directory: apps/api
         run: |

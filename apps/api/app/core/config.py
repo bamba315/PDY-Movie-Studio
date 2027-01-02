@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     kokoro_voices_path: Path = API_ROOT / "data" / "models" / "voices-v1.0.bin"
     default_voice: str = "af_heart"
 
+    # Optional character tools (lip sync, faces, voices); the desktop app installs them here.
+    ai_tools_dir: Path = API_ROOT / "data" / "tools"
+
     # Local tools
     ffmpeg_path: str = "ffmpeg"
     blender_path: str = "blender"

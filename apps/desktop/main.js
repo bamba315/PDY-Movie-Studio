@@ -18,6 +18,8 @@ const children = [];
 let window = null;
 let baseUrl = "";
 let quitting = false;
+// Where the running backend looks for the character tools.
+let toolsFolder = "";
 
 // Everything the user makes lives here, so updates never touch it.
 const home = () => app.getPath("userData");
@@ -93,6 +95,7 @@ async function startBackend() {
       KOKORO_MODEL_PATH: path.join(dataDir(), "models", SPEECH_FILES[0]),
       KOKORO_VOICES_PATH: path.join(dataDir(), "models", SPEECH_FILES[1]),
       FFMPEG_PATH: tool("ffmpeg", "ffmpeg"),
+      AI_TOOLS_DIR: (toolsFolder = path.join(aiRoot(), "tools")),
     },
   });
 
@@ -242,7 +245,7 @@ function freeGb(folder) {
 }
 
 const setupState = () => ({
-  components: COMPONENTS.map(({ files, ...rest }) => rest),
+  components: COMPONENTS.map(({ files, tool, ...rest }) => rest),
   gpu: detectGpu(),
   folder: aiRoot(),
   freeGb: freeGb(aiRoot()),
@@ -310,6 +313,11 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
           } else {
             writeSettings({ comfyFolder: comfyFolder() });
           }
+        } else if (current.tool) {
+          await setup.installTool(root, current, {
+            ...common, uv: resource("bin", `uv${exe}`), sevenZip: resource("bin", `7za${exe}`),
+            onStatus: (text) => report(0.5, text),
+          });
         } else {
           const models = path.join(comfyFolder(), "ComfyUI", "models");
           for (const [index, file] of current.files.entries()) {
@@ -329,6 +337,9 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
       finished += current.gb;
     }
     if (readSettings().comfyFolder && !children.some((c) => c.spawnargs.some((a) => a.includes("main.py")) && c.exitCode === null)) startComfyUI();
+    if (toolsFolder !== path.join(root, "tools") && chosen.some((c) => c.tool)) {
+      dialog.showMessageBox(setupWindow, { message: "Close and reopen PDY Movie Studio to use the tools in the new folder." });
+    }
     return { failed };
   } catch (error) {
     return { failed, cancelled: signal.aborted, error: signal.aborted ? null : error.message };
@@ -391,7 +402,10 @@ if (!app.requestSingleInstanceLock()) {
     window?.focus();
   });
   app.whenReady().then(main).catch((error) => {
-    dialog.showErrorBox("PDY Movie Studio could not start", error.message);
+    const blocked = ["EPERM", "EACCES", "UNKNOWN"].includes(error.code);
+    dialog.showErrorBox("PDY Movie Studio could not start", blocked
+      ? `Windows did not let the studio's engine run (${error.message}).\n\nOpen Windows Security > Virus & threat protection > Protection history and look for "pdy-backend". File: ${resource("backend", `pdy-backend${exe}`)}`
+      : error.message);
     app.quit();
   });
   app.on("window-all-closed", () => app.quit());

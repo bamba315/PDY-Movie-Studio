@@ -7,11 +7,11 @@ import time
 from app.services.job_errors import JobError
 
 
-def run_tool(command: list[str], check_cancelled, cwd=None) -> None:
+def run_tool(command: list[str], check_cancelled, cwd=None, env=None) -> None:
     with tempfile.TemporaryFile() as log:
         try:
             process = subprocess.Popen(
-                command, cwd=cwd, stdout=log, stderr=log, stdin=subprocess.DEVNULL
+                command, cwd=cwd, env=env, stdout=log, stderr=log, stdin=subprocess.DEVNULL
             )
         except OSError as exc:
             raise JobError(

@@ -12,6 +12,10 @@ JobType = Literal[
     "cue_audio",
     "video_upscale",
     "story",
+    "lip_sync",
+    "face_swap",
+    "expression",
+    "clone_voice",
 ]
 
 
