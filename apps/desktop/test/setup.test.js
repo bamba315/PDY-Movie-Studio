@@ -5,7 +5,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { test } = require("node:test");
 
-const { download, pullModel, run } = require("../setup");
+const { download, findOllama, pullModel, run } = require("../setup");
 
 const body = Buffer.alloc(300000, 7);
 const folder = () => fs.mkdtempSync(path.join(os.tmpdir(), "pdy-"));
@@ -69,6 +69,18 @@ test("a model pull that stops moving is an error", async () => {
   }, async (url) => {
     await assert.rejects(pullModel("m", { api: url, stallMs: 300 }), /made no progress/);
   });
+});
+
+test("an Ollama already on the PC is found, in its usual place or on the PATH", () => {
+  const local = folder();
+  const elsewhere = folder();
+  assert.strictEqual(findOllama({ LOCALAPPDATA: local, PATH: elsewhere }), undefined);
+  fs.writeFileSync(path.join(elsewhere, "ollama.exe"), "");
+  assert.strictEqual(findOllama({ LOCALAPPDATA: local, PATH: elsewhere }), path.join(elsewhere, "ollama.exe"));
+  const usual = path.join(local, "Programs", "Ollama");
+  fs.mkdirSync(usual, { recursive: true });
+  fs.writeFileSync(path.join(usual, "ollama.exe"), "");
+  assert.strictEqual(findOllama({ LOCALAPPDATA: local, PATH: elsewhere }), path.join(usual, "ollama.exe"));
 });
 
 test("every character tool is pinned and fully described", () => {

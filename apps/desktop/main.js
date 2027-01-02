@@ -311,7 +311,8 @@ ipcMain.handle("setup-start", async (event, { ids, token }) => {
         } else if (current.id === "story") {
           await setup.installStoryWriter(root, "gemma4:12b", { ...common, onProgress: transfer("Story model") });
         } else if (current.id === "comfyui") {
-          if (!fs.existsSync(path.join(comfyFolder(), "python_embeded", "python.exe"))) {
+          // The archive is deleted only after a full unpack, so one left behind means unpack it again.
+          if (!fs.existsSync(path.join(comfyFolder(), "python_embeded", "python.exe")) || fs.existsSync(path.join(root, "comfyui.7z"))) {
             const folder = await setup.installComfyUI(root, resource("bin", `7za${exe}`), { ...common, onProgress: transfer("ComfyUI") });
             writeSettings({ comfyFolder: folder });
           } else {

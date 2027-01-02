@@ -178,7 +178,12 @@ async function installTool(root, { id, tool }, options) {
   return folder;
 }
 
-const ollamaExe = () => path.join(process.env.LOCALAPPDATA || "", "Programs", "Ollama", "ollama.exe");
+/** An Ollama that is already on this PC, wherever it was put, or undefined. */
+function findOllama(env = process.env) {
+  const usual = path.join(env.LOCALAPPDATA || "", "Programs", "Ollama");
+  return [usual, ...(env.PATH || env.Path || "").split(path.delimiter)]
+    .filter(Boolean).map((folder) => path.join(folder, "ollama.exe")).find((file) => fs.existsSync(file));
+}
 
 async function ollamaRunning() {
   try {
@@ -191,7 +196,7 @@ async function ollamaRunning() {
 /** Installs Ollama if needed, makes sure it is serving, and fetches the model. */
 async function installStoryWriter(root, model, options) {
   if (!(await ollamaRunning())) {
-    if (!fs.existsSync(ollamaExe())) {
+    if (!findOllama()) {
       const installer = path.join(root, "OllamaSetup.exe");
       await download(OLLAMA_URL, installer, options);
       options.onStatus?.("Installing Ollama");
@@ -199,7 +204,7 @@ async function installStoryWriter(root, model, options) {
       fs.rmSync(installer, { force: true });
     }
     for (let attempt = 0; attempt < 30 && !(await ollamaRunning()); attempt++) {
-      if (attempt === 5) spawn(ollamaExe(), ["serve"], { detached: true, windowsHide: true, stdio: "ignore" }).on("error", () => {}).unref();
+      if (attempt === 5) spawn(findOllama() || "ollama", ["serve"], { detached: true, windowsHide: true, stdio: "ignore" }).on("error", () => {}).unref();
       await sleep(1000);
     }
   }
@@ -246,4 +251,4 @@ async function pullModel(model, { signal, onProgress = () => {}, onStatus = () =
   if (last !== "success") throw new Error(`The download of ${model} stopped early. Try again.`);
 }
 
-module.exports = { COMFY_URL, OLLAMA_URL, download, run, installComfyUI, installStoryWriter, installTool, pullModel };
+module.exports = { COMFY_URL, OLLAMA_URL, download, findOllama, run, installComfyUI, installStoryWriter, installTool, pullModel };
