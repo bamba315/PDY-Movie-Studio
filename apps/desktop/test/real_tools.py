@@ -50,7 +50,9 @@ for sample in (face, voice, performance):
     upload(base, "character", ama, sample)
 
 failed = []
-for number, job_type in enumerate(("face_swap", "expression", "lip_sync", "clone_voice"), 1):
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+wanted = os.environ.get("TOOL_JOBS", "face_swap,expression,clone_voice,lip_sync").split(",")
+for number, job_type in enumerate(wanted, 1):
     # A fresh shot each time, so one failure does not decide the next.
     shot = send(f"{base}/scenes/{scene}/shots", {"shot_number": number, "title": "Ama speaks"})["id"]
     upload(base, "shot", shot, take)
@@ -64,9 +66,9 @@ for number, job_type in enumerate(("face_swap", "expression", "lip_sync", "clone
     while job["status"] in ("queued", "running"):
         time.sleep(10)
         job = api.get(f"{base}/jobs/{job['id']}").json()
-        if time.time() - started > 1800:
+        if time.time() - started > 1200:
             send(f"{base}/jobs/{job['id']}/cancel", {})
-            job = {**job, "status": "timed out", "error": "Took more than 30 minutes"}
+            job = {**job, "status": "timed out", "error": "Took more than 20 minutes"}
     print(f"{job_type}: {job['status']} after {time.time() - started:.0f}s", flush=True)
     if job["status"] != "succeeded":
         print(job["error"], flush=True)

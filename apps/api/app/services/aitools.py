@@ -51,6 +51,8 @@ def run(tool: str, arguments: list[str], check_cancelled) -> None:
         # These tools print symbols Windows' default code page cannot write,
         # and look for FFmpeg on PATH.
         "PYTHONUTF8": "1",
+        # So the log shows where a slow or stuck tool had got to.
+        "PYTHONUNBUFFERED": "1",
         "PATH": ffmpeg_folder() + os.pathsep + os.environ.get("PATH", ""),
         # Anything the tool fetches for itself stays in its own folder.
         "TORCH_HOME": str(source / "torch-home"),
