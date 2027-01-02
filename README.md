@@ -4,6 +4,101 @@ A self-hosted studio for producing animated films with open-source AI: screenpla
 scenes, shots, characters, locations, props, storyboards, image and video
 generation, Blender renders and final assembly. No paid AI APIs.
 
+## Agent continuation path
+
+The `v0.1.12` release is the current source baseline. Its tag points to commit
+`06587e6cc5fc19af4eb72d834f434ef5693d613c`, which is also `origin/main`.
+
+For a fresh clone:
+
+```powershell
+git clone https://github.com/bamba315/PDY-Movie-Studio.git
+cd PDY-Movie-Studio
+git fetch origin --tags
+git switch -c feature/v0.1.12-recovery origin/main
+git pull --ff-only origin main
+git rev-parse HEAD
+```
+
+The last command must print
+`06587e6cc5fc19af4eb72d834f434ef5693d613c` for the exact release source.
+
+For an existing workspace that already has the old `fix/deletion-cleanup`
+branch and old untracked `installer/` or `third_party/` folders:
+
+```powershell
+git fetch origin --tags
+git switch -c feature/v0.1.12-recovery origin/main
+git pull --ff-only origin main
+git status
+```
+
+Do not run `git submodule update` on this release source. The `v0.1.12`
+main source removed the old third-party submodule layout. Old untracked
+`installer/` or `third_party/` folders from the older branch are not part of
+the release source. A fresh clone is safest; do not commit or delete old
+untracked third-party worktrees without reviewing them.
+
+The release installer asset is:
+
+```text
+https://github.com/bamba315/PDY-Movie-Studio/releases/download/v0.1.12/PDY-Movie-Studio-Setup-0.1.12.exe
+```
+
+The asset exists and is 271,953,398 bytes. Its release SHA256 is
+`3cc8a3c72409127b5c58f28fc6f7ee6f54ae717dfc04b574697c42bc3b45f28a`.
+The asset URL was checked, but a clean-device installer runtime was not
+verified from this source path.
+
+## Current release gaps
+
+The `v0.1.12` source already includes:
+
+- One prompt to a production
+- Script/bible/scene/shot generation
+- Character/location/asset records
+- Character-consistent storyboard images
+- Persistent database jobs
+- Retry/cancel/job history
+- ComfyUI image/video generation
+- LTX-2.5 video with dialogue and ambience
+- Kokoro local dialogue
+- ACE-Step music
+- Stable Audio effects
+- FFmpeg film assembly
+- Blender render jobs
+- Professional studio/timeline interface
+- Electron Windows desktop app
+- Automatic update checks
+- AI tools setup
+- FFmpeg bundled in the desktop package
+
+Still missing or incomplete:
+
+- Lip sync
+- Voice cloning
+- Exact beat-to-action/camera synchronization
+- Exact dance/motion retargeting
+- Exact facial microexpression/blink timing
+- Automatic quality validation and rerender loop
+- Automatic identity/lip-sync/voice/expressions for every shot
+- Commercial copyrighted-song search/download
+- Full user-owned/licensed music upload workflow in the UI
+- Remote GPU worker queue/Vast.ai scheduling
+- True generation checkpoint resume
+- Deployment/spending/shutdown controls
+- Off-machine backup
+- User accounts
+- Central license inventory
+- Installer erase-existing-data choice
+- Existing package detection in the old Inno installer path
+- Hidden launcher shortcut for the old Inno installer path
+
+The old Inno installer files under `installer/` are not the `v0.1.12` release
+source. `v0.1.12` uses `apps/desktop` Electron/NSIS packaging. Other agents
+must continue from `origin/main`/`v0.1.12`, not the older
+`fix/deletion-cleanup` Inno installer branch.
+
 ## Run it (Windows PowerShell)
 
 Needs Python 3.14+, Node.js, and FFmpeg on PATH. Blender is optional.
