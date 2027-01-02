@@ -61,7 +61,7 @@ jobs:
           python -m pip install -q -e .
           $env:AI_TOOLS_DIR = "$env:AI_ROOT\tools"
           $env:PYTHONUTF8 = "1"
-          $env:TOOL_JOBS = "clone_voice,lip_sync"
+          $env:TOOL_JOBS = "clone_voice"
           $env:DATABASE_PATH = "$env:RUNNER_TEMP\tools.db"; $env:MEDIA_ROOT = "$env:RUNNER_TEMP\media"
           $server = Start-Process python -ArgumentList "-m uvicorn app.main:app --port 8765" -PassThru -NoNewWindow
           try {

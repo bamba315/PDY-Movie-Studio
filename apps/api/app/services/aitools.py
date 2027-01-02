@@ -54,8 +54,10 @@ def run(tool: str, arguments: list[str], check_cancelled) -> None:
         # So the log shows where a slow or stuck tool had got to.
         "PYTHONUNBUFFERED": "1",
         "PATH": ffmpeg_folder() + os.pathsep + os.environ.get("PATH", ""),
-        # Anything the tool fetches for itself stays in its own folder.
-        "TORCH_HOME": str(source / "torch-home"),
     }
+    if tool == "lipsync":
+        # Where setup put its face detector. The voice tool's speech detector
+        # only works from the default cache, so this is not set for every tool.
+        env["TORCH_HOME"] = str(source / "torch-home")
     run_tool([str(python), *arguments], check_cancelled, cwd=source, env=env,
              log_path=source.parent / "last-run.log")
