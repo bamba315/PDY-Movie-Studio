@@ -72,6 +72,21 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Every add-on brings its own copy of PyTorch, more than the system drive holds.
+      - name: Make room
+        shell: powershell
+        run: |
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+          foreach ($unused in "C:\Android", "C:\ghcup", "C:\hostedtoolcache\windows\CodeQL", "C:\hostedtoolcache\windows\go", "C:\hostedtoolcache\windows\Java_Temurin-Hotspot_jdk", "C:\Program Files\dotnet", "C:\Program Files (x86)\Android", "C:\vcpkg", "C:\tools\ghc") {
+            if (Test-Path $unused) { cmd /c "rmdir /s /q `"$unused`"" }
+          }
+          if (Test-Path "D:\") {
+            $data = "$env:LOCALAPPDATA\PDY Movie Studio"
+            if (Test-Path $data) { Move-Item $data "D:\pdy-data" } else { New-Item -ItemType Directory D:\pdy-data | Out-Null }
+            New-Item -ItemType Junction -Path $data -Target "D:\pdy-data" | Out-Null
+          }
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, Used, Free
+
       - name: Run the whole AI setup for real
         shell: powershell
         run: |
@@ -114,12 +129,19 @@ jobs:
           }
           Check venv-wan "" @("-m", "beat_this.cli", "--help")
           Check venv-director "" @("-c", "import llama_cpp")
+          foreach ($venv in "venv-wan", "venv-director", "venv-musetalk", "venv-liveportrait") {
+            Check $venv "" @("-m", "huggingface_hub.commands.huggingface_cli", "download", "--help")
+          }
           Check venv-musetalk MuseTalk @("-c", "import mmcv.ops, mmdet.apis, mmpose.apis, diffusers, transformers, librosa, imageio_ffmpeg")
           Check venv-liveportrait LivePortrait @("inference.py", "--help")
           Check venv-facefusion FaceFusion @("facefusion.py", "headless-run", "--help")
           Check venv-facefusion FaceFusion @("-c", "import onnxruntime; from facefusion.core import pre_check; assert pre_check()")
           Check venv-openvoice OpenVoice @("-c", "from openvoice.api import BaseSpeakerTTS, ToneColorConverter; from openvoice import se_extractor")
           if (-not (Test-Path "$app\OpenCut\apps\web\node_modules")) { $broken += "OpenCut" }
+          Get-ChildItem $data -Directory -Filter venv-* | ForEach-Object {
+            $gb = (Get-ChildItem $_.FullName -Recurse -File | Measure-Object Length -Sum).Sum / 1GB
+            "{0}: {1:N1} GB" -f $_.Name, $gb
+          }
           if ($broken) { $broken; exit 1 }
 
       - uses: actions/upload-artifact@v4

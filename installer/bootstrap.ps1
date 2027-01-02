@@ -95,6 +95,11 @@ function Install-Addon([string]$Name, [scriptblock]$Steps) {
 try {
     Update-Path
 
+    $free = [math]::Round((New-Object IO.DriveInfo $env:LOCALAPPDATA.Substring(0, 3)).AvailableFreeSpace / 1GB)
+    if ($free -lt 60 -and -not $CoreOnly) {
+        Write-Warning "Only $free GB is free. All add-ons and their models can need 60 GB or more."
+    }
+
     if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { Install-Package "OpenJS.NodeJS.LTS" }
     if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) { throw "Node.js could not be installed." }
 
@@ -110,7 +115,7 @@ try {
         }
         Install-Addon "director" {
             $python = New-Venv "venv-director" "3.11"
-            Invoke-Checked $python -m pip install llama-cpp-python "huggingface_hub[cli]" --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
+            Invoke-Checked $python -m pip install llama-cpp-python "huggingface_hub[cli]<1" --prefer-binary --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu
         }
         Install-Addon "lip sync (MuseTalk)" {
             $python = New-Venv "venv-musetalk" "3.10"
